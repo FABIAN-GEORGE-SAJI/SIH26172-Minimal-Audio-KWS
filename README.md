@@ -6,35 +6,36 @@
 [![FastAPI Showcase](https://img.shields.io/badge/FastAPI-1.0.0-009688.svg)](http://localhost:8000)
 [![Tests Passing](https://img.shields.io/badge/Tests-7%20Passed-brightgreen.svg)](tests/test_webapp.py)
 
-An unsupervised learning and acoustic topology study investigating the minimal mathematical representations required for always-on keyword spotting (KWS) on extreme edge microcontrollers (Cortex-M4/M7, 256–512 KB SRAM). We evaluate the structural limits of audio representations across 5 compression families (DSP Pruning, PCA/SVD, Conv2D Autoencoders, Random Projections, and UMAP) spanning 4,040 dimensions down to 14 dimensions.
+An unsupervised learning and acoustic topology study investigating the minimal mathematical representations required for always-on keyword spotting (KWS) on extreme edge microcontrollers (Cortex-M4/M7, 256–512 KB SRAM). We evaluate the structural limits of audio representations across 5 compression families (DSP Pruning, PCA/SVD, Conv2D Autoencoders, Random Projections, and UMAP) spanning 4,040 dimensions down to 2 dimensions (43 configurations across 5 families).
 
 ---
 
 ## 1. Executive Summary & Core Findings
 
 1. **The Intrinsic Linear Dimension ($PR = 212.33$):**  
-   Eigenspectrum decomposition over 106,247 audio clips reveals a global participation ratio of $PR = 212.33$ and a 50% cumulative variance knee at $d = 149$.
+   Eigenspectrum decomposition computed strictly on the **85,130 training clips** (within the 106,247-clip corpus) reveals a global participation ratio of $PR = 212.33$ and a 50% cumulative variance knee at $d = 149$, maintaining zero data leakage across splits.
 2. **The Optimal Edge Representation (Family A $8 \times 26$, $d = 208$):**  
-   Matches the intrinsic participation ratio almost exactly ($d = 208 \approx 212$). It reduces memory footprint by **$19.42\times$ vs. Full MFCC** ($208\text{ B}$ vs. $4,040\text{ B}$ INT8) and **$153.85\times$ vs. Raw PCM** ($32,000\text{ B}$), while **exceeding** the full baseline's test PR-AUC (**$0.8910$ vs. $0.8872$**).
+   Matches the intrinsic participation ratio almost exactly ($d = 208 \approx 212$). It reduces memory footprint by **$19.42\times$ vs. Full MFCC** ($208\text{ B}$ vs. $4,040\text{ B}$ INT8) and **$153.85\times$ vs. Raw PCM** ($32,000\text{ B}$), while **exceeding** the full baseline's test PR-AUC (**$0.8910$ vs. $0.8135$**, a **+7.75 percentage-point gain**) against the identical 7,137-parameter Family A DS-CNN probe.
 3. **Severe Noise Robustness Advantage:**  
    Under 15 dB SNR acoustic noise stress, the compact $8 \times 26$ representation preserves **$74.87\%$ TPR** at 1.0% FAR, whereas the unpruned full MFCC collapses to **$23.08\%$ TPR** (a **$51.79$ percentage-point advantage** for the minimal representation due to high-frequency/boundary noise rejection).
 4. **Catastrophic Topology Collapse ($d < 52$):**  
-   Below $d = 52$, neighbourhood trustworthiness and classification performance degrade catastrophically ($4 \times 7, d=28 \rightarrow 0.6976\text{ PR-AUC}$; $2 \times 7, d=14 \rightarrow 0.5312\text{ PR-AUC}$).
+   Below $d = 52$, neighbourhood trustworthiness and classification performance degrade catastrophically ($4 \times 7, d=28 \rightarrow 0.6014\text{ PR-AUC}$; $2 \times 7, d=14 \rightarrow 0.4433\text{ PR-AUC}$).
 5. **Zero Data or Speaker Leakage:**  
    Strict speaker disjointness is enforced across all 106,247 clips ($0$ speaker overlap across $2,112$ train, $256$ validation, and $250$ test speakers). All feature scalers and latent projections are fitted strictly on the training partition.
 
 ### Key Benchmark Metrics
 
-| Representation Format | Shape ($C \times T$) | Scalar Dims ($d$) | Memory (INT8) | Compression vs. MFCC | Compression vs. Raw PCM | Test PR-AUC | Val TPR @ 1% FAR | Test TPR @ 15 dB SNR | Extra Front-End Memory |
+| Representation Format | Shape ($C \times T$) | Scalar Dims ($d$) | Memory (INT8) | Compression vs. MFCC | Compression vs. Raw PCM | Test PR-AUC | Test TPR @ 1% FAR (Val-Calib) | Test TPR @ 15 dB SNR | Extra Front-End Memory |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Raw 16 kHz Audio (16-bit PCM)** | $1 \times 16,000$ | 16,000 | 32,000 B | $0.13\times$ | $1.0\times$ (Ref) | — | — | — | 0 B |
-| **Full MFCC Baseline** | $40 \times 101$ | 4,040 | 4,040 B | $1.0\times$ (Base) | $7.92\times$ | 0.8872 | 83.08% | 23.08% | 0 B |
-| **Recommended Elbow (Family A)** | **$8 \times 26$** | **208** | **208 B** | **$19.42\times$** | **$153.85\times$** | **0.8910** | **87.69%** | **74.87%** | **0 B** |
-| Extreme DSP Pruning | $8 \times 13$ | 104 | 104 B | $38.85\times$ | $307.69\times$ | 0.8524 | 80.00% | 40.51% | 0 B |
-| Collapse Cliff | $4 \times 7$ | 28 | 28 B | $144.29\times$ | $1142.86\times$ | 0.6976 | 63.59% | 0.51% | 0 B |
-| Collapsed State | $2 \times 7$ | 14 | 14 B | $288.57\times$ | $2285.71\times$ | 0.5312 | 54.36% | 0.00% | 0 B |
-| Family B: Linear PCA | $64 \times 1$ | 64 | 64 B | $63.13\times$ | $500.00\times$ | 0.8856 | 82.56% | 34.36% | 1,034 KB (Matrix) |
-| Family C: Conv2D Autoencoder | $128 \times 1$ | 128 | 128 B | $31.56\times$ | $250.00\times$ | 0.7666 | 74.87% | 3.08% | 344 KB (Weights) |
+| **Full MFCC Baseline** | $40 \times 101$ | 4,040 | 4,040 B | $1.00\times$ (Base) | $7.92\times$ | 0.8135 | 83.59% | 23.08% | 0 B |
+| **Mid-Scale (Family A)** | $10 \times 51$ | 510 | 510 B | $7.92\times$ | $62.75\times$ | 0.8814 | 87.69% | 74.87% | 0 B |
+| **Recommended Elbow (Family A)** | **$8 \times 26$** | **208** | **208 B** | **$19.42\times$** | **$153.85\times$** | **0.8910** | **88.21%** | **74.87%** | **0 B** |
+| Extreme DSP Pruning (Family A) | $8 \times 13$ | 104 | 104 B | $38.85\times$ | $307.69\times$ | 0.8552 | 81.54% | — | 0 B |
+| Collapse Cliff (Family A) | $4 \times 7$ | 28 | 28 B | $144.29\times$ | $1,142.86\times$ | 0.6014 | 62.05% | 7.69% | 0 B |
+| Collapsed State (Family A) | $2 \times 7$ | 14 | 14 B | $288.57\times$ | $2,285.71\times$ | 0.4433 | 47.18% | — | 0 B |
+| Family B: Linear PCA | $64 \times 1$ | 64 | 64 B | $63.12\times$ | $500.00\times$ | 0.5056 | 54.36% | — | 1,010 KB (FP32 Matrix) |
+| Family C: Conv2D Autoencoder | $128 \times 1$ | 128 | 128 B | $31.56\times$ | $250.00\times$ | 0.7666 | 75.90% | — | 2,172 KB (FP32 Encoder) |
 
 ---
 
@@ -115,7 +116,7 @@ python scripts/sweep_dsp_pruning.py       # Family A (DSP Pruning)
 python scripts/sweep_pca.py               # Family B (PCA / SVD)
 python scripts/sweep_autoencoder.py       # Family C (Conv2D Autoencoder)
 python scripts/sweep_family_d_rp.py       # Family D (Gaussian Random Projection)
-python scripts/sweep_family_e_umap.py     # Family E (Supervised / Unsupervised UMAP)
+python scripts/sweep_family_e_umap.py     # Family E (Unsupervised Out-of-Sample UMAP)
 
 # 5. Run noise stress and unsupervised clustering benchmarks
 python scripts/sweep_snr_stress.py        # Noise stress across Clean, 15dB, 5dB, 0dB
