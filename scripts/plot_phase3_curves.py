@@ -151,12 +151,12 @@ ax2.set_title('(b) Operational Sensitivity (TPR @ 1% FAR) vs. Noise', fontweight
 
 # Annotate robustness crossover on ax2
 ax2.annotate('DSP Pruning Denoising Advantage:\nElbow maintains 34.4% TPR at 5 dB\n(Full baseline collapses to 0.5%)',
-             xy=(5, 34.36), xytext=(6.5, 48),
+             xy=(5, 34.36), xytext=(11.5, 46),
              arrowprops=dict(facecolor='black', shrink=0.08, width=1.5, headwidth=6),
              fontsize=9.5, fontweight='bold', bbox=dict(boxstyle='round,pad=0.3', facecolor='#e6f5d0', edgecolor='#2ca02c'))
 
 plt.tight_layout()
-fig.savefig(os.path.join(FIGURES_DIR, '03_snr_collapse_shift.png'), dpi=300)
+fig.savefig(os.path.join(FIGURES_DIR, '03_snr_collapse_shift.png'), dpi=300, bbox_inches='tight')
 plt.close(fig)
 print("Saved 03_snr_collapse_shift.png")
 
@@ -217,7 +217,7 @@ for ax, coords, title, show_legend in plot_configs:
 
 axes[0].legend(loc='lower left', frameon=True, fontsize=9.5)
 plt.tight_layout()
-fig.savefig(os.path.join(FIGURES_DIR, '04_latent_collapse_umap_pca.png'), dpi=300)
+fig.savefig(os.path.join(FIGURES_DIR, '04_latent_collapse_umap_pca.png'), dpi=300, bbox_inches='tight')
 plt.close(fig)
 print("Saved 04_latent_collapse_umap_pca.png")
 print("All publication-grade figures successfully generated!")
