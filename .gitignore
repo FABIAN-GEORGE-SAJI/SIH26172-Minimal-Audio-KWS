@@ -1,0 +1,47 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing & Jupyter
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# System & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+.env
+*.env
+
+# Archives & Temporary Handoff
+*.tar.gz
+*.zip
+handoff/
+
+# Data scope (raw data strictly ignored)
+data/raw/
+data/raw/*
+
+# Processed data: ignore everything except scaler_full_mfcc.npz
+data/processed/*
+!data/processed/mfcc_full/
+data/processed/mfcc_full/*
+!data/processed/mfcc_full/scaler_full_mfcc.npz
+
+# Models: ignore everything except demo_assets
+models/*
+!models/demo_assets/
+!models/demo_assets/**

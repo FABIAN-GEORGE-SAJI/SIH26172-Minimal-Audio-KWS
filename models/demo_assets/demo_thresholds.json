@@ -1,0 +1,50 @@
+{
+  "pruned_40x101": {
+    "description": "Full MFCC Baseline (40x101, d=4040)",
+    "C": 40,
+    "T": 101,
+    "dim_d": 4040,
+    "int8_bytes": 4040,
+    "fp32_bytes": 16160,
+    "val_calibrated_threshold_1pct_far": 0.7917002439498901,
+    "val_calibrated_tpr_1pct_far": 0.8307692307692308,
+    "val_calibrated_threshold_05pct_far": 0.914659857749939,
+    "model_file": "checkpoints/dscnn_pruned_40x101.pt"
+  },
+  "pruned_8x26": {
+    "description": "Recommended Edge Elbow (8x26, d=208)",
+    "C": 8,
+    "T": 26,
+    "dim_d": 208,
+    "int8_bytes": 208,
+    "fp32_bytes": 832,
+    "val_calibrated_threshold_1pct_far": 0.6068610548973083,
+    "val_calibrated_tpr_1pct_far": 0.8769230769230769,
+    "val_calibrated_threshold_05pct_far": 0.7763594388961792,
+    "model_file": "checkpoints/dscnn_pruned_8x26.pt"
+  },
+  "pruned_4x7": {
+    "description": "Collapse Cliff (4x7, d=28)",
+    "C": 4,
+    "T": 7,
+    "dim_d": 28,
+    "int8_bytes": 28,
+    "fp32_bytes": 112,
+    "val_calibrated_threshold_1pct_far": 0.9159553647041321,
+    "val_calibrated_tpr_1pct_far": 0.6358974358974359,
+    "val_calibrated_threshold_05pct_far": 0.9609254002571106,
+    "model_file": "checkpoints/dscnn_pruned_4x7.pt"
+  },
+  "pruned_2x7": {
+    "description": "Collapsed State (2x7, d=14)",
+    "C": 2,
+    "T": 7,
+    "dim_d": 14,
+    "int8_bytes": 14,
+    "fp32_bytes": 56,
+    "val_calibrated_threshold_1pct_far": 0.9394898414611816,
+    "val_calibrated_tpr_1pct_far": 0.5435897435897435,
+    "val_calibrated_threshold_05pct_far": 0.9769362807273865,
+    "model_file": "checkpoints/dscnn_pruned_2x7.pt"
+  }
+}

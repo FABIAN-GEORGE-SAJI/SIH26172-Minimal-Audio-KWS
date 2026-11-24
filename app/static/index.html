@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minimal Audio Representations · SIH26172 G7</title>
+  <meta name="description" content="Interactive research showcase: how small can an audio representation get before wake-word structure collapses? SIH26172 / Group G7.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+
+  <script defer src="/vendor/plotly.min.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>Minimal Audio Representations</h1>
+      <span class="badge">SIH26172 · Group G7</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-btn-structure" data-tab="structure" aria-controls="panel-structure" aria-selected="true">Structure vs. Size</button>
+      <button class="tab" role="tab" id="tab-btn-manifold" data-tab="manifold" aria-controls="panel-manifold" aria-selected="false" tabindex="-1">Manifold Collapse</button>
+      <button class="tab" role="tab" id="tab-btn-tester" data-tab="tester" aria-controls="panel-tester" aria-selected="false" tabindex="-1">Live Audio Tester</button>
+      <button class="tab" role="tab" id="tab-btn-audit" data-tab="audit" aria-controls="panel-audit" aria-selected="false" tabindex="-1">Edge Spec &amp; Audit</button>
+    </nav>
+  </div>
+</header>
+
+<main class="container" id="main">
+
+  <!-- ===================================================================
+       TAB 1 — Structure vs. Size
+       =================================================================== -->
+  <section class="panel" id="panel-structure" role="tabpanel" aria-labelledby="tab-btn-structure" data-panel="structure">
+    <div class="panel-head">
+      <h2>Structure vs. Size</h2>
+      <p>Wake-word information survives aggressive front-end pruning far longer than variance does. Where a representation sits relative to the manifold's effective dimensionality matters more than how many bytes it saves.</p>
+    </div>
+
+    <div class="kpi-strip" id="kpi-strip" aria-live="polite"></div>
+
+    <article class="card">
+      <div class="card-head row">
+        <div>
+          <h3>Metric vs. representation size</h3>
+          <p class="cap" id="main-chart-cap">Every one of the 43 configurations, plotted against dimension <span class="mono">d</span> (INT8 bytes = <span class="mono">d</span>).</p>
+        </div>
+        <div class="controls">
+          <label class="select"><span>Y-axis</span>
+            <select id="metric-select" aria-label="Y-axis metric"></select>
+          </label>
+          <div class="pills" id="family-pills" role="group" aria-label="Representation families"></div>
+        </div>
+      </div>
+      <div id="chart-main" class="chart" style="height:460px"></div>
+    </article>
+
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-head">
+          <h3>Metric divergence: R² vs. wake PR-AUC</h3>
+          <p class="cap">Reconstruction variance (R²) does not buy wake-word separation. Pruned MFCCs keep <em>less</em> variance than PCA or autoencoders yet separate the wake word far better.</p>
+        </div>
+        <div id="chart-diverge" class="chart" style="height:400px"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head row">
+          <div>
+            <h3>Controlled SNR stress test</h3>
+            <p class="cap">White Gaussian noise at a fixed SNR, evaluated on the held-out test split.</p>
+          </div>
+          <div class="seg" id="snr-metric-seg" role="group" aria-label="SNR chart metric">
+            <button type="button" data-metric="val_calib_tpr_1pct_far" aria-pressed="true">TPR @ 1% FAR</button>
+            <button type="button" data-metric="test_pr_auc" aria-pressed="false">Test PR-AUC</button>
+          </div>
+        </div>
+        <div id="chart-snr" class="chart" style="height:400px"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       TAB 2 — Manifold Collapse
+       =================================================================== -->
+  <section class="panel" id="panel-manifold" role="tabpanel" aria-labelledby="tab-btn-manifold" data-panel="manifold" hidden>
+    <div class="panel-head">
+      <h2>Manifold Collapse</h2>
+      <p>Step a representation down in size and watch the 3,000 held-out anchor clips lose their structure. No labels are used to build the 2-D views or the clusters.</p>
+    </div>
+
+    <div class="split">
+      <aside class="card rail" aria-label="Manifold controls">
+        <div class="rail-section">
+          <span class="field-label">Family</span>
+          <div class="seg full" id="m-family" role="group" aria-label="Representation family">
+            <button type="button" data-family="A" aria-pressed="true">A · DSP Pruning</button>
+            <button type="button" data-family="B" aria-pressed="false">B · PCA Latent</button>
+          </div>
+        </div>
+
+        <div class="rail-section scrub">
+          <span class="field-label" id="m-scrub-label">Dimension</span>
+          <div class="scrub-readout" aria-live="polite">
+            <span class="big" id="m-big">8 × 26</span>
+            <span class="small" id="m-small">d = 208 · 208 B INT8</span>
+          </div>
+          <input type="range" id="m-range" min="0" max="4" step="1" value="1" aria-labelledby="m-scrub-label">
+          <div class="scrub-ticks" id="m-ticks"></div>
+        </div>
+
+        <div class="rail-section">
+          <span class="field-label">Projection</span>
+          <div class="seg full" id="m-proj" role="group" aria-label="2-D projection">
+            <button type="button" data-proj="umap" aria-pressed="true">UMAP 2D</button>
+            <button type="button" data-proj="pca" aria-pressed="false">PCA 2D</button>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <span class="field-label">Colour by</span>
+          <div class="radio-list" id="m-color" role="radiogroup" aria-label="Colour by">
+            <button type="button" role="radio" data-color="ground" aria-checked="true">Ground-truth sub-group</button>
+            <button type="button" role="radio" data-color="k10" aria-checked="false">Unsupervised K-Means, K=10</button>
+            <button type="button" role="radio" data-color="k2" aria-checked="false">Unsupervised K-Means, K=2</button>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <span class="field-label">Live geometry readout</span>
+          <div class="mini-grid" id="m-geo"></div>
+        </div>
+      </aside>
+
+      <article class="card canvas-card">
+        <div id="chart-manifold" class="chart" style="height:520px"></div>
+        <p class="cap" id="m-foot" style="padding:4px 10px 10px"></p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       TAB 3 — Live Audio Tester
+       =================================================================== -->
+  <section class="panel" id="panel-tester" role="tabpanel" aria-labelledby="tab-btn-tester" data-panel="tester" hidden>
+    <div class="panel-head">
+      <h2>Live Audio Tester</h2>
+      <p>Pick a clip, optionally bury it in noise, and run four virtual edge models on the same second of audio. Everything shown is computed live from the real checkpoints.</p>
+    </div>
+
+    <!-- Step 1 -->
+    <article class="card" id="step-source">
+      <div class="step-head"><span class="step-num">1</span><h3>Audio source &amp; acoustic environment</h3></div>
+      <div class="source-grid">
+        <div class="left">
+          <div class="seg" id="src-seg" role="group" aria-label="Audio source">
+            <button type="button" data-src="samples" aria-pressed="true">Held-Out Test Clips</button>
+            <button type="button" data-src="mic" aria-pressed="false">Live Microphone</button>
+            <button type="button" data-src="upload" aria-pressed="false">Upload .wav</button>
+          </div>
+
+          <div class="source-body">
+            <div id="src-samples"></div>
+
+            <div id="src-mic" class="mic-box" hidden>
+              <div class="scope-wrap">
+                <canvas id="scope" width="900" height="216" aria-label="Live microphone waveform"></canvas>
+                <div class="scope-overlay" id="scope-overlay">Microphone is off</div>
+                <div class="scope-progress" id="scope-progress"></div>
+              </div>
+              <div class="mic-actions">
+                <button type="button" class="btn" id="mic-enable">Enable microphone</button>
+                <button type="button" class="btn" id="mic-record" disabled>Record 1.0s Clip</button>
+                <span class="mic-status" id="mic-status">Captures exactly 1.0 s, resampled to 16 kHz mono in your browser.</span>
+              </div>
+            </div>
+
+            <div id="src-upload" hidden>
+              <label class="drop" id="drop" for="file-input" tabindex="0">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+                <span><strong>Drop a .wav file here</strong> or click to browse</span>
+                <span class="cap">Any sample rate or channel count. Clips longer than 1 s are centre-cropped, shorter ones zero-padded.</span>
+                <span class="file" id="file-name" hidden></span>
+              </label>
+              <input type="file" id="file-input" accept=".wav,audio/wav,audio/x-wav,audio/wave" hidden>
+            </div>
+          </div>
+        </div>
+
+        <div class="right">
+          <div>
+            <span class="field-label">Noise injection (white Gaussian, calibrated SNR)</span>
+            <div class="seg full noise-seg" id="noise-seg" role="group" aria-label="Noise injection">
+              <button type="button" data-snr="Clean" aria-pressed="true">Clean</button>
+              <button type="button" data-snr="15 dB" aria-pressed="false">15 dB</button>
+              <button type="button" data-snr="5 dB" aria-pressed="false">5 dB</button>
+              <button type="button" data-snr="0 dB" aria-pressed="false">0 dB</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn primary block" id="run-btn" disabled>Run 4-Model Edge Evaluation</button>
+          <div id="run-error" class="banner error" role="alert" hidden></div>
+
+          <div class="audio-block">
+            <span class="field-label" style="margin-bottom:2px">Playback</span>
+            <audio id="player" controls preload="auto"></audio>
+            <p class="audio-cap" id="player-cap">Select or record a clip to preview it.</p>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Step 2 -->
+    <article class="card" id="step-features">
+      <div class="step-head">
+        <span class="step-num">2</span><h3>Visual feature compression</h3>
+        <p class="cap">Standardised with the train-fitted scaler. Colour range = 2nd–98th percentile of each map.</p>
+      </div>
+      <div class="hm-grid" id="hm-grid">
+        <div class="hm" data-hm="pruned_40x101">
+          <h4>Full MFCC (40 × 101)</h4>
+          <div class="bytes">16,160 B FP32 / 4,040 B INT8</div>
+          <div class="chart" id="hm-pruned_40x101" style="height:230px"></div>
+          <div class="empty">Run an evaluation to render this map</div>
+        </div>
+        <div class="hm hl" data-hm="pruned_8x26">
+          <h4>Optimal Elbow (8 × 26)</h4>
+          <div class="bytes">832 B FP32 / 208 B INT8</div>
+          <div class="chart" id="hm-pruned_8x26" style="height:230px"></div>
+          <div class="empty">Run an evaluation to render this map</div>
+        </div>
+        <div class="hm" data-hm="pruned_4x7">
+          <h4>Collapse Cliff (4 × 7)</h4>
+          <div class="bytes">112 B FP32 / 28 B INT8</div>
+          <div class="chart" id="hm-pruned_4x7" style="height:230px"></div>
+          <div class="empty">Run an evaluation to render this map</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Step 3 -->
+    <article class="card" id="step-verdict">
+      <div class="step-head">
+        <span class="step-num">3</span><h3>Four-model verdict</h3>
+        <p class="cap">Wake fires when the score reaches the frozen threshold calibrated on the validation split at 1.0% FAR.</p>
+      </div>
+      <div class="verdicts" id="verdicts"></div>
+      <div class="result-meta" id="result-meta"></div>
+    </article>
+  </section>
+
+  <!-- ===================================================================
+       TAB 4 — Edge Spec & Audit
+       =================================================================== -->
+  <section class="panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-btn-audit" data-panel="audit" hidden>
+    <div class="panel-head">
+      <h2>Edge Spec &amp; Audit</h2>
+      <p>The recommendation, the memory cost nobody puts in the abstract, and the checks that keep the result honest.</p>
+    </div>
+
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-head">
+          <h3>Hidden on-device frontend storage</h3>
+          <p class="cap">Extra memory needed <em>before</em> classification to turn audio into the representation (FP32).</p>
+        </div>
+        <div id="chart-overhead" class="chart" style="height:360px"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Manifold eigenspectrum</h3>
+          <p class="cap">Cumulative variance of the standardised 4,040-d MFCC manifold. Only the top 512 directions are stored; PR uses the full spectrum.</p>
+        </div>
+        <div id="chart-eigen" class="chart" style="height:360px"></div>
+      </article>
+    </div>
+
+    <article class="card">
+      <div class="card-head">
+        <h3>Final edge-size recommendation</h3>
+        <p class="cap">Compression ratios use INT8 bytes per 1.0 s window; PCM is 16-bit at 16 kHz (32,000 B).</p>
+      </div>
+      <div class="tbl-wrap" id="rec-table"></div>
+    </article>
+
+    <div class="drawers">
+      <details class="drawer">
+        <summary>Zero speaker &amp; noise leakage proof <small>speaker-disjoint splits</small></summary>
+        <div class="drawer-body" id="drawer-leak"></div>
+      </details>
+      <details class="drawer">
+        <summary>Forensic audit note: Family C autoencoder alignment fix <small>caught &amp; fixed in Phase 4</small></summary>
+        <div class="drawer-body" id="drawer-forensic"></div>
+      </details>
+      <details class="drawer" id="drawer-report">
+        <summary>Full analytical recommendation report <small>reports/edge_size_recommendation.md</small></summary>
+        <div class="drawer-body"><div class="prose" id="report-body">Loading…</div></div>
+      </details>
+    </div>
+  </section>
+
+</main>
+
+<noscript><div class="container"><div class="banner error">This application needs JavaScript.</div></div></noscript>
+</body>
+</html>

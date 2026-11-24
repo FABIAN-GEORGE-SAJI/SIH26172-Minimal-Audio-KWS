@@ -1,0 +1,92 @@
+[
+  {
+    "sample_id": 1,
+    "filename": "sample_01_target_marvin.wav",
+    "type": "Target Wake Word",
+    "sub_group": "target",
+    "word": "marvin",
+    "speaker": "c9e251d2",
+    "description": "Target Wake Word: 'marvin' (Speaker c9e251d2)"
+  },
+  {
+    "sample_id": 2,
+    "filename": "sample_02_target_marvin.wav",
+    "type": "Target Wake Word",
+    "sub_group": "target",
+    "word": "marvin",
+    "speaker": "837a0f64",
+    "description": "Target Wake Word: 'marvin' (Speaker 837a0f64)"
+  },
+  {
+    "sample_id": 3,
+    "filename": "sample_03_target_marvin.wav",
+    "type": "Target Wake Word",
+    "sub_group": "target",
+    "word": "marvin",
+    "speaker": "881583a6",
+    "description": "Target Wake Word: 'marvin' (Speaker 881583a6)"
+  },
+  {
+    "sample_id": 4,
+    "filename": "sample_04_target_marvin.wav",
+    "type": "Target Wake Word",
+    "sub_group": "target",
+    "word": "marvin",
+    "speaker": "c22d3f18",
+    "description": "Target Wake Word: 'marvin' (Speaker c22d3f18)"
+  },
+  {
+    "sample_id": 5,
+    "filename": "sample_05_hard_negative_seven.wav",
+    "type": "Phonetic Distractor",
+    "sub_group": "hard_negative",
+    "word": "seven",
+    "speaker": "c9e251d2",
+    "description": "Phonetic Distractor: 'seven' (Speaker c9e251d2)"
+  },
+  {
+    "sample_id": 6,
+    "filename": "sample_06_hard_negative_forward.wav",
+    "type": "Phonetic Distractor",
+    "sub_group": "hard_negative",
+    "word": "forward",
+    "speaker": "837a0f64",
+    "description": "Phonetic Distractor: 'forward' (Speaker 837a0f64)"
+  },
+  {
+    "sample_id": 7,
+    "filename": "sample_07_hard_negative_follow.wav",
+    "type": "Phonetic Distractor",
+    "sub_group": "hard_negative",
+    "word": "follow",
+    "speaker": "837a0f64",
+    "description": "Phonetic Distractor: 'follow' (Speaker 837a0f64)"
+  },
+  {
+    "sample_id": 8,
+    "filename": "sample_08_hard_negative_three.wav",
+    "type": "Phonetic Distractor",
+    "sub_group": "hard_negative",
+    "word": "three",
+    "speaker": "f0ae7203",
+    "description": "Phonetic Distractor: 'three' (Speaker f0ae7203)"
+  },
+  {
+    "sample_id": 9,
+    "filename": "sample_09_general_speech_dog.wav",
+    "type": "General Speech",
+    "sub_group": "general_speech",
+    "word": "dog",
+    "speaker": "c9e251d2",
+    "description": "General Speech: 'dog' (Speaker c9e251d2)"
+  },
+  {
+    "sample_id": 10,
+    "filename": "sample_10_general_speech_happy.wav",
+    "type": "General Speech",
+    "sub_group": "general_speech",
+    "word": "happy",
+    "speaker": "dc75148d",
+    "description": "General Speech: 'happy' (Speaker dc75148d)"
+  }
+]
