@@ -18,13 +18,19 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 import umap
 
+import sys
+from pathlib import Path
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 from src.metrics import calibrate_and_evaluate_scores, compute_geometry_metrics
 
 SEED = 42
 random.seed(SEED)
 np.random.seed(SEED)
 
-proj_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS")
+from src.config import PROJECT_ROOT
+proj_dir = PROJECT_ROOT
 processed_dir = proj_dir / "data/processed"
 mfcc_dir = processed_dir / "mfcc_full"
 reports_dir = proj_dir / "reports"

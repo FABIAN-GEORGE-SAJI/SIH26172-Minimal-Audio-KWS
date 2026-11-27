@@ -19,6 +19,11 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
+import sys
+from pathlib import Path
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 from src.metrics import calibrate_and_evaluate_scores, compute_geometry_metrics
 
 SEED = 42
@@ -28,7 +33,8 @@ torch.manual_seed(SEED)
 torch.cuda.manual_seed_all(SEED)
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-proj_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS")
+from src.config import PROJECT_ROOT
+proj_dir = PROJECT_ROOT
 processed_dir = proj_dir / "data/processed"
 mfcc_dir = processed_dir / "mfcc_full"
 reports_dir = proj_dir / "reports"

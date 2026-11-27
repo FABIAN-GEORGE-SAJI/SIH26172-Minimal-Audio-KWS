@@ -13,6 +13,11 @@ import torch
 import torch.nn as nn
 from tqdm import tqdm
 
+import sys
+from pathlib import Path
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 from src.dataset import load_and_standardize_audio
 from src.features import FullMFCCExtractor
 from src.metrics import calibrate_and_evaluate_scores
@@ -41,7 +46,8 @@ def mix_snr(speech: np.ndarray, noise: np.ndarray, snr_db: float) -> np.ndarray:
 
 
 def main():
-    proj_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS")
+    from src.config import PROJECT_ROOT
+    proj_dir = PROJECT_ROOT
     raw_dir = proj_dir / "data/raw/speech_commands_v2"
     processed_dir = proj_dir / "data/processed"
     mfcc_dir = processed_dir / "mfcc_full"

@@ -328,6 +328,30 @@ def _db(x: float) -> float:
     return 20.0 * math.log10(max(x, 1e-9))
 
 
+def _compute_waveform_preview(wave_16k: np.ndarray, n_points: int = 400) -> List[float]:
+    """Downsample waveform to a fixed-length peak envelope for instant canvas rendering.
+
+    Each output point is the signed-peak of its bin (preserves visual shape).
+    Values are in [-1, 1].
+    """
+    n = len(wave_16k)
+    if n <= n_points:
+        return [round(float(x), 4) for x in wave_16k]
+    bin_size = n / n_points
+    out = []
+    for i in range(n_points):
+        start = int(i * bin_size)
+        end = int((i + 1) * bin_size)
+        chunk = wave_16k[start:end]
+        if len(chunk) == 0:
+            out.append(0.0)
+        else:
+            # Pick the sample with the largest absolute value (keeps polarity)
+            idx = int(np.argmax(np.abs(chunk)))
+            out.append(round(float(chunk[idx]), 4))
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Engine
 # --------------------------------------------------------------------------- #
@@ -482,6 +506,10 @@ class InferenceEngine:
             out = self._forward(evaluated)
 
         rms = float(np.sqrt(np.mean(evaluated.astype(np.float64) ** 2)))
+
+        # Waveform preview: 400-point peak/RMS envelope for instant canvas rendering
+        waveform_preview = _compute_waveform_preview(evaluated, n_points=400)
+
         return {
             "snr": snr_label,
             "snr_db": snr_db,
@@ -490,6 +518,7 @@ class InferenceEngine:
             "n_samples": int(evaluated.shape[0]),
             "duration_s": evaluated.shape[0] / TARGET_SR,
             "audio_wav_b64": base64.b64encode(encode_wav(pcm16)).decode("ascii"),
+            "waveform_preview": waveform_preview,
             "input_stats": {
                 "peak": round(float(np.max(np.abs(evaluated))), 5),
                 "rms_dbfs": round(_db(rms), 2),

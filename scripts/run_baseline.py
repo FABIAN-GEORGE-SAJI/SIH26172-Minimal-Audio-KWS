@@ -209,7 +209,8 @@ def evaluate_with_val_calibration(
 
 
 def main():
-    proj_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS")
+    from src.config import PROJECT_ROOT
+    proj_dir = PROJECT_ROOT
     processed_dir = proj_dir / "data/processed"
     mfcc_dir = processed_dir / "mfcc_full"
     reports_dir = proj_dir / "reports/figures"

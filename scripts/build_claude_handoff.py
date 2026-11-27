@@ -12,7 +12,13 @@ import numpy as np
 import pandas as pd
 import torch
 
-proj_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS")
+import sys
+from pathlib import Path
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+from src.config import PROJECT_ROOT
+proj_dir = PROJECT_ROOT
 reports_dir = proj_dir / "reports"
 models_dir = proj_dir / "models/demo_assets"
 handoff_dir = proj_dir / "handoff"

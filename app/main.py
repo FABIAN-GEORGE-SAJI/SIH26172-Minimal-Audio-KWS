@@ -196,8 +196,10 @@ def build_embedding_payloads(emb: pd.DataFrame) -> Dict[str, bytes]:
             "sample_idx": g["sample_idx"].astype(int).tolist(),
             "pca_x": g["pca_x"].round(4).tolist(),
             "pca_y": g["pca_y"].round(4).tolist(),
+            "pca_z": g["pca_z"].round(4).tolist() if "pca_z" in g.columns else [0.0] * len(g),
             "umap_x": g["umap_x"].round(4).tolist(),
             "umap_y": g["umap_y"].round(4).tolist(),
+            "umap_z": g["umap_z"].round(4).tolist() if "umap_z" in g.columns else [0.0] * len(g),
             "sub_group": g["sub_group"].tolist(),
             "word": g["word"].tolist(),
             "speaker_id": g["speaker_id"].astype(str).tolist(),
@@ -341,6 +343,11 @@ async def lifespan(_: FastAPI):
     STATE["embeddings"] = build_embedding_payloads(emb)
     STATE["samples"] = load_samples()
     STATE["summary"] = build_summary(allf, eig)
+    multiseed_path = REPORTS / "phase5_native_dsp_and_multiseed.csv"
+    if multiseed_path.exists():
+        STATE["multiseed"] = records(pd.read_csv(multiseed_path))
+    else:
+        STATE["multiseed"] = []
     with open(REQUIRED_FILES["thresholds"], "r", encoding="utf-8") as fh:
         STATE["thresholds"] = json.load(fh)
 
@@ -413,6 +420,11 @@ def embeddings(representation: str = Query(..., description="e.g. 'Family A (8x2
         raise HTTPException(status_code=404, detail={"error": f"Unknown representation {representation!r}",
                                                       "available": list(STATE["embeddings"])})
     return Response(content=payload, media_type="application/json")
+
+
+@app.get("/api/multiseed")
+def multiseed() -> Dict[str, Any]:
+    return {"records": STATE.get("multiseed", [])}
 
 
 @app.get("/api/thresholds")

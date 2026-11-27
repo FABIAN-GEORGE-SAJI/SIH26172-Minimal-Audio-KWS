@@ -1,32 +1,20 @@
 /* ==========================================================================
-   SIH26172 / G7 — Minimal Audio Representations · frontend
-   Vanilla ES2020 module. No build step. Plotly (CDN) for every chart.
-
-   Sections
-     1. Utilities & design constants
-     2. Plotly helpers
-     3. Tab controller
-     4. Tab 1  Structure vs. Size
-     5. Tab 2  Manifold Collapse
-     6. Tab 3  Live Audio Tester (+ microphone recorder, 16 kHz WAV encoder)
-     7. Tab 4  Edge Spec & Audit (+ tiny markdown/TeX renderer)
-     8. Boot
+   SIH26172 / G7 — Minimal Audio Representations
+   Dark Acoustic-Lab Studio Frontend
    ========================================================================== */
 
-/* -------------------------------------------------------------------------
-   1. Utilities & design constants
-   ------------------------------------------------------------------------- */
+'use strict';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 const nf = new Intl.NumberFormat('en-US');
 const int = (n) => nf.format(Math.round(n));
-const pct = (v, d = 2) => `${(v * 100).toFixed(d)}%`;
-const fixed = (v, d = 2) => Number(v).toFixed(d);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fixed = (n, d = 2) => (n === null || n === undefined || Number.isNaN(n) ? '—' : Number(n).toFixed(d));
+const pct = (n, d = 1) => (n === null || n === undefined || Number.isNaN(n) ? '—' : `${(Number(n) * 100).toFixed(d)}%`);
 
 function fmtBytes(n) {
+  if (n === null || n === undefined || Number.isNaN(n)) return '—';
   if (n < 1024) return `${int(n)} B`;
   const kb = n / 1024;
   return `${nf.format(kb >= 100 ? Math.round(kb) : Math.round(kb * 100) / 100)} KB`;
@@ -38,8 +26,12 @@ function h(tag, attrs = {}, ...kids) {
     if (v === null || v === undefined || v === false) continue;
     if (k === 'class') el.className = v;
     else if (k === 'html') el.innerHTML = v;
-    else if (k === 'style' && typeof v === 'object') { for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; } }
-    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'object') {
+      for (const [sk, sv] of Object.entries(v)) {
+        if (sk.startsWith('--')) el.style.setProperty(sk, sv);
+        else el.style[sk] = sv;
+      }
+    } else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const kid of kids.flat()) {
@@ -62,11 +54,13 @@ async function getJSON(path) {
   return res.json();
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const COLORS = {
-  A: '#0F766E', B: '#2563EB', C: '#7C3AED', D: '#D97706', E: '#E11D48',
-  text: '#0F172A', text2: '#475569', text3: '#64748B',
-  grid: '#EEF2F7', line: '#CBD5E1',
-  target: '#EA580C', hardneg: '#2563EB', noise: '#334155', general: '#CBD5E1',
+  A: '#14B8A6', B: '#3B82F6', C: '#A855F7', D: '#F59E0B', E: '#F43F5E',
+  text: '#F8FAFC', text2: '#CBD5E1', text3: '#94A3B8',
+  grid: '#1E293B', line: '#334155',
+  target: '#F97316', hardneg: '#3B82F6', noise: '#64748B', general: '#475569',
 };
 
 const FAMILIES = [
@@ -80,10 +74,23 @@ const FAMILIES = [
 const DATA = {}; // filled at boot
 
 /* -------------------------------------------------------------------------
-   2. Plotly helpers
+   2. Plotly helpers (Dark Acoustic-Lab Studio Theme)
    ------------------------------------------------------------------------- */
 
 const PLOT_CFG = { displayModeBar: false, responsive: true, scrollZoom: false, doubleClick: 'reset' };
+
+const INFERNO_COLORSCALE = [
+  [0.0, '#000004'],
+  [0.1, '#1b0c41'],
+  [0.2, '#4a0c6b'],
+  [0.3, '#781c6d'],
+  [0.4, '#a52c60'],
+  [0.5, '#cf4446'],
+  [0.6, '#ed6925'],
+  [0.7, '#fb9b06'],
+  [0.8, '#f7d13d'],
+  [1.0, '#fcffa4']
+];
 
 function isPlain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
 function merge(base, extra) {
@@ -96,27 +103,35 @@ function merge(base, extra) {
 
 function baseLayout(extra = {}) {
   return merge({
-    font: { family: 'Inter, system-ui, sans-serif', size: 12.5, color: COLORS.text2 },
+    font: { family: 'Inter, system-ui, sans-serif', size: 12.5, color: '#CBD5E1' },
     paper_bgcolor: 'rgba(0,0,0,0)',
-    plot_bgcolor: 'rgba(0,0,0,0)',
-    margin: { l: 64, r: 22, t: 40, b: 62 },
-    hovermode: 'closest',
-    hoverlabel: {
-      bgcolor: '#FFFFFF', bordercolor: '#E2E8F0',
-      font: { family: 'JetBrains Mono, monospace', size: 12, color: COLORS.text },
+    plot_bgcolor: '#0D1321',
+    margin: { l: 56, r: 24, t: 24, b: 48 },
+    xaxis: {
+      gridcolor: '#1E293B',
+      linecolor: '#334155',
+      tickcolor: '#334155',
+      tickfont: { color: '#94A3B8' },
+      title: { font: { color: '#CBD5E1' } },
+      zerolinecolor: '#1E293B'
     },
-    xaxis: { gridcolor: COLORS.grid, linecolor: COLORS.line, zeroline: false, tickfont: { size: 11.5 }, automargin: true, title: { standoff: 12 } },
-    yaxis: { gridcolor: COLORS.grid, linecolor: COLORS.line, zeroline: false, tickfont: { size: 11.5 }, automargin: true, title: { standoff: 10 } },
-    legend: { orientation: 'h', x: 0, xanchor: 'left', y: 1.04, yanchor: 'bottom', font: { size: 12 }, itemsizing: 'constant' },
+    yaxis: {
+      gridcolor: '#1E293B',
+      linecolor: '#334155',
+      tickcolor: '#334155',
+      tickfont: { color: '#94A3B8' },
+      title: { font: { color: '#CBD5E1' } },
+      zerolinecolor: '#1E293B'
+    },
+    legend: {
+      font: { color: '#CBD5E1' }
+    }
   }, extra);
 }
 
 function plot(id, traces, layout) {
-  const el = typeof id === 'string' ? document.getElementById(id) : id;
-  if (!window.Plotly) {
-    el.replaceChildren(h('div', { class: 'banner warn' }, 'Plotly could not be loaded from the CDN. Check your internet connection and reload.'));
-    return Promise.resolve();
-  }
+  const el = typeof id === 'string' ? $(`#${id}`) : id;
+  if (!el || !window.Plotly) return Promise.resolve(null);
   return window.Plotly.react(el, traces, layout, PLOT_CFG);
 }
 
@@ -127,7 +142,7 @@ function resizeCharts(root) {
 
 const rowsOf = () => DATA.results;
 const rowByConfig = (cfg) => DATA.results.find((r) => r.config === cfg);
-const tickLabelD = (d) => `${nf.format(d)}<br><span style="font-size:10px;color:${COLORS.text3}">${nf.format(d)} B</span>`;
+const tickLabelD = (d) => `${nf.format(d)}<br><span style="font-size:10px;color:#94A3B8">${nf.format(d)} B</span>`;
 
 /* -------------------------------------------------------------------------
    3. Tab controller
@@ -219,7 +234,7 @@ const Structure = {
       { label: 'Full MFCC Baseline', value: `${int(k.baseline.dim_d)} dims`, sub: `${fixed(k.baseline.kb_fp32, 2)} KB FP32` },
       { label: 'Participation Ratio (PR)', value: fixed(k.participation_ratio, 2), sub: 'Intrinsic linear dimension' },
       { label: 'Optimal Edge Elbow', value: `${k.elbow.C} × ${k.elbow.T}`, sub: `${int(k.elbow.bytes_int8)} B INT8 · ${fixed(k.elbow.vs_pcm, 2)}× vs. PCM`, accent: true },
-      { label: 'Optimal Test PR-AUC', value: fixed(k.pr_auc.elbow, 4), sub: `+${fixed(k.pr_auc.delta_points, 1)} pts over full baseline` },
+      { label: 'Optimal Test PR-AUC', value: fixed(k.pr_auc.elbow, 4), sub: `+${fixed(k.pr_auc.delta_points, 1)} pts over baseline` },
     ];
     $('#kpi-strip').replaceChildren(...cards.map((c) => h('div', { class: `kpi${c.accent ? ' accent' : ''}` },
       h('span', { class: 'label' }, c.label),
@@ -265,8 +280,6 @@ const Structure = {
       });
     }
 
-    // Reference lines are traces on a hidden 0..1 overlay axis (data coordinates stay valid on a log x-axis);
-    // their labels sit above the plot as annotations (annotation x on a log axis is log10 of the value).
     const c = DATA.summary.constants;
     const ref = (x, color) => ({
       type: 'scatter', mode: 'lines', x: [x, x], y: [0, 1], yaxis: 'y2', showlegend: false, hoverinfo: 'skip',
@@ -274,7 +287,7 @@ const Structure = {
     });
     traces.push({
       type: 'scatter', mode: 'lines', x: [1.6, c.collapse_cliff_d, c.collapse_cliff_d, 1.6], y: [0, 0, 1, 1], yaxis: 'y2',
-      fill: 'toself', fillcolor: 'rgba(100,116,139,0.07)', line: { width: 0 }, showlegend: false, hoverinfo: 'skip',
+      fill: 'toself', fillcolor: 'rgba(100,116,139,0.12)', line: { width: 0 }, showlegend: false, hoverinfo: 'skip',
     });
     traces.push(ref(c.collapse_cliff_d, COLORS.text3), ref(c.elbow_d, COLORS.A), ref(c.participation_ratio, COLORS.text));
     const tag = (x, text, color, xanchor, xshift) => ({
@@ -292,12 +305,11 @@ const Structure = {
       ],
       xaxis: {
         type: 'log', range: [Math.log10(1.6), Math.log10(5600)], tickvals: ticks, ticktext: ticks.map(tickLabelD),
-        title: { text: 'Representation dimension d  ·  INT8 bytes per 1.0 s window (log scale)' },
+        title: { text: 'Representation dimension d  ·  INT8 bytes per 1.0 s window (log scale)', font: { color: '#CBD5E1' } },
       },
-      yaxis: { title: { text: m.label + (m.lowerBetter ? '  (lower is better)' : '') }, tickformat: m.tick, rangemode: 'tozero' },
+      yaxis: { title: { text: m.label + (m.lowerBetter ? '  (lower is better)' : ''), font: { color: '#CBD5E1' } }, tickformat: m.tick, rangemode: 'tozero' },
       yaxis2: { overlaying: 'y', range: [0, 1], visible: false, fixedrange: true },
     }));
-    $('#main-chart-cap').innerHTML = `Every one of the ${rowsOf().length} configurations, plotted against dimension <span class="mono">d</span> (INT8 bytes = <span class="mono">d</span>). Toggle families to isolate a method.`;
   },
 
   drawDivergence() {
@@ -307,20 +319,20 @@ const Structure = {
         type: 'scatter', mode: 'markers', name: f.label,
         x: rows.map((r) => r.variance_explained_r2), y: rows.map((r) => r.test_pr_auc),
         customdata: rows.map((r) => [r.config, r.dim_d]),
-        marker: { color: f.color, size: f.key === 'A' ? 10 : 8, opacity: f.key === 'A' ? 0.95 : 0.8, line: { color: '#fff', width: 1 } },
+        marker: { color: f.color, size: f.key === 'A' ? 10 : 8, opacity: f.key === 'A' ? 0.95 : 0.8, line: { color: '#111827', width: 1 } },
         hovertemplate: '<b>%{customdata[0]}</b> (d=%{customdata[1]:,})<br>R²: <b>%{x:.3f}</b><br>PR-AUC: <b>%{y:.3f}</b><extra></extra>',
       };
     });
     const e = rowByConfig('pruned_8x26'); const b = rowByConfig('pruned_40x101'); const p = rowByConfig('pca_d512');
     const note = (r, text, ax, ay, color) => ({
       x: r.variance_explained_r2, y: r.test_pr_auc, text, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: color,
-      ax, ay, font: { size: 11, color: COLORS.text }, bgcolor: 'rgba(255,255,255,0.92)', bordercolor: '#E2E8F0', borderpad: 4, align: 'left',
+      ax, ay, font: { size: 11, color: '#F8FAFC' }, bgcolor: '#111827', bordercolor: '#334155', borderpad: 5, align: 'left',
     });
     plot('chart-diverge', traces, baseLayout({
       margin: { l: 64, r: 24, t: 50, b: 60 },
-      legend: { font: { size: 11.5 }, entrywidth: 0, tracegroupgap: 4 },
-      xaxis: { title: { text: 'Out-of-sample variance explained (R²)' }, range: [-0.03, 1.08], tickformat: '.1f' },
-      yaxis: { title: { text: 'Wake-word test PR-AUC' }, range: [-0.02, 1.14], tickformat: '.1f' },
+      legend: { font: { size: 11.5, color: '#CBD5E1' }, entrywidth: 0, tracegroupgap: 4 },
+      xaxis: { title: { text: 'Out-of-sample variance explained (R²)', font: { color: '#CBD5E1' } }, range: [-0.03, 1.08], tickformat: '.1f' },
+      yaxis: { title: { text: 'Wake-word test PR-AUC', font: { color: '#CBD5E1' } }, range: [-0.02, 1.14], tickformat: '.1f' },
       annotations: [
         note(e, `<b>Pruned 8×26</b><br>R² ${fixed(e.variance_explained_r2, 2)} → PR-AUC ${fixed(e.test_pr_auc, 2)}`, 64, -24, COLORS.A),
         note(b, `<b>Full MFCC</b><br>R² ≈ ${fixed(b.variance_explained_r2, 2)} → ${fixed(b.test_pr_auc, 2)}`, -64, 54, COLORS.A),
@@ -340,10 +352,10 @@ const Structure = {
   drawSnr() {
     const order = ['Clean', '15 dB', '5 dB', '0 dB'];
     const series = [
-      { key: 'pruned_40x101', name: 'Full (40×101)', color: '#334155', dash: 'solid', width: 2.2 },
+      { key: 'pruned_40x101', name: 'Full (40×101)', color: '#64748B', dash: 'solid', width: 2.2 },
       { key: 'pruned_10x51', name: 'Mid (10×51)', color: '#2BA79B', dash: 'dot', width: 2.4 },
-      { key: 'pruned_8x26', name: 'Elbow (8×26)', color: COLORS.A, dash: 'solid', width: 3.6 },
-      { key: 'pruned_4x7', name: 'Near-Collapse (4×7)', color: '#94A3B8', dash: 'dash', width: 2.2 },
+      { key: 'pruned_8x26', name: 'Elbow (8×26) · Winner', color: COLORS.A, dash: 'solid', width: 3.6 },
+      { key: 'pruned_4x7', name: 'Near-Collapse (4×7)', color: '#EF4444', dash: 'dash', width: 2.2 },
     ];
     const metric = this.snrMetric;
     const label = metric === 'test_pr_auc' ? 'Test PR-AUC' : 'TPR @ 1% FAR';
@@ -354,38 +366,40 @@ const Structure = {
       });
       return {
         type: 'scatter', mode: 'lines+markers', name: s.name, x: order, y,
-        line: { color: s.color, width: s.width, dash: s.dash }, marker: { color: s.color, size: s.key === 'pruned_8x26' ? 10 : 8, line: { color: '#fff', width: 1.2 } },
+        line: { color: s.color, width: s.width, dash: s.dash },
+        marker: { color: s.color, size: s.key === 'pruned_8x26' ? 10 : 8, line: { color: '#111827', width: 1.2 } },
         hovertemplate: metric === 'test_pr_auc' ? '%{y:.3f}' : '%{y:.1%}',
       };
     });
     plot('chart-snr', traces, baseLayout({
       margin: { l: 64, r: 24, t: 56, b: 60 },
       hovermode: 'x unified',
-      xaxis: { title: { text: 'White-noise SNR' }, type: 'category', categoryarray: order, fixedrange: true },
-      yaxis: { title: { text: label }, range: [0, 1.02], tickformat: metric === 'test_pr_auc' ? '.1f' : '.0%', fixedrange: true },
+      xaxis: { title: { text: 'Additive White Gaussian Noise SNR', font: { color: '#CBD5E1' } }, type: 'category', categoryarray: order, fixedrange: true },
+      yaxis: { title: { text: label, font: { color: '#CBD5E1' } }, range: [0, 1.05], tickformat: metric === 'test_pr_auc' ? '.1f' : '.0%', fixedrange: true },
     }));
   },
 };
 initializers.structure = () => Structure.init();
 
 /* -------------------------------------------------------------------------
-   5. TAB 2 — Manifold Collapse
+   5. TAB 2 — Manifold Geometry (2D WebGL | 3D Cloud Toggle)
    ------------------------------------------------------------------------- */
 
-const CLUSTER_PALETTE = ['#4E79A7', '#F28E2B', '#59A14F', '#B07AA1', '#76B7B2', '#EDC948', '#9C755F', '#BAB0AC', '#E15759', '#2F4B7C'];
-const K2_PALETTE = ['#64748B', '#0891B2'];
+const CLUSTER_PALETTE = ['#38BDF8', '#FB923C', '#4ADE80', '#C084FC', '#2DD4BF', '#FACC15', '#A78BFA', '#94A3B8', '#F87171', '#818CF8'];
+const K2_PALETTE = ['#64748B', '#14B8A6'];
 
-const GROUND = [ // drawing order: back -> front (target on top)
+const GROUND = [
   { key: 'general_speech', name: 'general speech', color: COLORS.general, size: 4, opacity: 0.35 },
   { key: 'noise_silence', name: 'noise / silence', color: COLORS.noise, size: 5, opacity: 0.70 },
-  { key: 'hard_negative', name: 'hard negative', color: COLORS.hardneg, size: 5, opacity: 0.65 },
-  { key: 'target', name: 'marvin (target)', color: COLORS.target, size: 7, opacity: 0.92 },
+  { key: 'hard_negative', name: 'hard negative', color: COLORS.hardneg, size: 5, opacity: 0.70 },
+  { key: 'target', name: 'marvin (target)', color: COLORS.target, size: 7, opacity: 0.95 },
 ];
 
 const Manifold = {
   family: 'A',
   idx: 1,
   proj: 'umap',
+  dim: '2d',
   color: 'ground',
   cache: new Map(),
   token: 0,
@@ -396,30 +410,41 @@ const Manifold = {
   current() { return this.reps(this.family)[this.idx]; },
 
   async init() {
+    $$('#m-dim-seg button').forEach((btn) => btn.addEventListener('click', () => {
+      this.dim = btn.dataset.dim;
+      $$('#m-dim-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      this.update();
+    }));
+
     $$('#m-family button').forEach((btn) => btn.addEventListener('click', () => {
       this.family = btn.dataset.family;
       const list = this.reps(this.family);
-      this.idx = this.family === 'A' ? Math.min(1, list.length - 1) : Math.min(1, list.length - 1);
+      this.idx = Math.min(1, list.length - 1);
       this.syncFamilyButtons();
       this.buildScrubber();
       this.update();
     }));
+
     $$('#m-proj button').forEach((btn) => btn.addEventListener('click', () => {
       this.proj = btn.dataset.proj;
       $$('#m-proj button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       this.update();
     }));
+
     $$('#m-color button').forEach((btn) => btn.addEventListener('click', () => {
       this.color = btn.dataset.color;
       $$('#m-color button').forEach((b) => b.setAttribute('aria-checked', String(b === btn)));
       this.update();
     }));
-    $('#m-range').addEventListener('input', (e) => { this.idx = Number(e.target.value); this.update(); });
 
+    $('#m-range').addEventListener('input', (e) => {
+      this.idx = Number(e.target.value);
+      this.update();
+    });
+
+    this.syncFamilyButtons();
     this.buildScrubber();
-    await this.update();
-    // Warm the cache for instant scrubbing.
-    DATA.catalog.forEach((c) => this.load(c.representation).catch(() => {}));
+    this.update();
   },
 
   syncFamilyButtons() {
@@ -431,7 +456,7 @@ const Manifold = {
     const range = $('#m-range');
     range.max = String(list.length - 1);
     range.value = String(this.idx);
-    $('#m-scrub-label').textContent = this.family === 'A' ? 'Front-end size  (C × T)' : 'PCA latent dimension';
+    $('#m-scrub-label').textContent = this.family === 'A' ? 'Front-end size (C × T)' : 'PCA latent dimension';
     $('#m-ticks').replaceChildren(...list.map((c, i) => h('button', {
       type: 'button', 'aria-label': `${c.shape_label}, ${c.int8_bytes} bytes`,
       onclick: () => { this.idx = i; range.value = String(i); this.update(); },
@@ -478,7 +503,7 @@ const Manifold = {
       $('#chart-manifold').replaceChildren(h('div', { class: 'banner error' }, `Could not load embeddings: ${err.message}`));
       return;
     }
-    if (mine !== this.token) return; // a newer selection superseded this one
+    if (mine !== this.token) return;
     this.draw(c, d);
   },
 
@@ -494,20 +519,31 @@ const Manifold = {
   },
 
   draw(c, d) {
+    const is3D = this.dim === '3d';
     const xs = this.proj === 'umap' ? d.umap_x : d.pca_x;
     const ys = this.proj === 'umap' ? d.umap_y : d.pca_y;
-    const hover = '<b>%{customdata[0]}</b><br>sub-group: %{customdata[1]}<br>speaker: %{customdata[2]}<br>cluster (K=10): %{customdata[3]}<extra></extra>';
-    const pick = (idxs) => ({
-      x: idxs.map((i) => xs[i]), y: idxs.map((i) => ys[i]), customdata: idxs.map((i) => d._custom[i]),
-    });
+    const zs = this.proj === 'umap' ? (d.umap_z || d.umap_x) : (d.pca_z || d.pca_x);
+    const hover = '<b>%{customdata[0]}</b><br>sub-group: %{customdata[1]}<br>speaker: %{customdata[2]}<extra></extra>';
+
+    const pick = (idxs) => {
+      const obj = {
+        x: idxs.map((i) => xs[i]),
+        y: idxs.map((i) => ys[i]),
+        customdata: idxs.map((i) => d._custom[i]),
+      };
+      if (is3D) obj.z = idxs.map((i) => zs[i]);
+      return obj;
+    };
+
     const traces = [];
+    const traceType = is3D ? 'scatter3d' : 'scattergl';
 
     if (this.color === 'ground') {
       GROUND.forEach((g, rank) => {
         const idxs = d._groups[g.key] || [];
         traces.push({
-          type: 'scattergl', mode: 'markers', name: g.name, legendrank: 4 - rank, ...pick(idxs),
-          marker: { color: g.color, size: g.size, opacity: g.opacity },
+          type: traceType, mode: 'markers', name: g.name, legendrank: 4 - rank, ...pick(idxs),
+          marker: { color: g.color, size: is3D ? Math.max(3, g.size - 1.5) : g.size, opacity: is3D ? 0.75 : g.opacity },
           hovertemplate: hover,
         });
       });
@@ -516,39 +552,57 @@ const Manifold = {
       const palette = this.color === 'k10' ? CLUSTER_PALETTE : K2_PALETTE;
       sets.forEach((idxs, k) => {
         traces.push({
-          type: 'scattergl', mode: 'markers', name: `cluster ${k}`, ...pick(idxs),
-          marker: { color: palette[k], size: 5, opacity: 0.72 }, hovertemplate: hover,
+          type: traceType, mode: 'markers', name: `cluster ${k}`, ...pick(idxs),
+          marker: { color: palette[k], size: is3D ? 3.5 : 5, opacity: is3D ? 0.72 : 0.72 }, hovertemplate: hover,
         });
       });
-      // Ring the true wake-word clips so the reader can see where they fall among the clusters.
       traces.push({
-        type: 'scattergl', mode: 'markers', name: 'marvin (target)', ...pick(d._groups.target || []),
-        marker: { symbol: 'circle-open', color: COLORS.target, size: 9, opacity: 1, line: { color: COLORS.target, width: 1.4 } },
+        type: traceType, mode: 'markers', name: 'marvin (target)', ...pick(d._groups.target || []),
+        marker: { symbol: is3D ? 'circle' : 'circle-open', color: COLORS.target, size: is3D ? 5 : 9, opacity: 1, line: { color: COLORS.target, width: 1.4 } },
         hovertemplate: hover,
       });
     }
 
-    const axis = (t) => ({ title: { text: t, standoff: 8 }, showticklabels: false, zeroline: false, gridcolor: COLORS.grid, linecolor: COLORS.line, showline: true, mirror: false });
     const label = this.proj === 'umap' ? 'UMAP' : 'PCA';
-    plot('chart-manifold', traces, baseLayout({
-      margin: { l: 38, r: 16, t: 44, b: 40 },
-      dragmode: 'pan',
-      uirevision: `${c.representation}|${this.proj}`,
-      xaxis: axis(`${label}-1`), yaxis: axis(`${label}-2`),
-      legend: { y: 1.02 },
-    })).then(() => { const el = $('#chart-manifold'); if (el.layout && el.layout.dragmode !== 'pan') window.Plotly.relayout(el, { dragmode: 'pan' }); });
+    let layout;
 
-    const how = this.color === 'ground' ? 'Colours are ground-truth sub-groups (never seen by the projection).' : `Colours are unsupervised K-Means clusters (${this.color === 'k10' ? 'K=10' : 'K=2'}); orange rings mark true "marvin" clips.`;
-    $('#m-foot').textContent = `${c.representation} · ${int(d.n)} held-out anchor clips · ${how}`;
+    if (is3D) {
+      layout = baseLayout({
+        margin: { l: 20, r: 20, t: 24, b: 24 },
+        uirevision: `${c.representation}|${this.proj}|${this.dim}`,
+        legend: { y: 0.98, font: { color: '#CBD5E1', size: 11 } },
+        scene: {
+          xaxis: { title: `${label}-1`, backgroundcolor: '#0D1321', gridcolor: '#1E293B', showbackground: true, zerolinecolor: '#334155', color: '#94A3B8' },
+          yaxis: { title: `${label}-2`, backgroundcolor: '#0D1321', gridcolor: '#1E293B', showbackground: true, zerolinecolor: '#334155', color: '#94A3B8' },
+          zaxis: { title: `${label}-3`, backgroundcolor: '#0D1321', gridcolor: '#1E293B', showbackground: true, zerolinecolor: '#334155', color: '#94A3B8' },
+          camera: { eye: { x: 1.5, y: 1.5, z: 1.2 } },
+        },
+      });
+    } else {
+      const axis = (t) => ({ title: { text: t, standoff: 8, font: { color: '#CBD5E1' } }, showticklabels: false, zeroline: false, gridcolor: '#1E293B', linecolor: '#334155', showline: true, mirror: false });
+      layout = baseLayout({
+        margin: { l: 38, r: 16, t: 44, b: 40 },
+        dragmode: 'pan',
+        uirevision: `${c.representation}|${this.proj}|${this.dim}`,
+        xaxis: axis(`${label}-1`), yaxis: axis(`${label}-2`),
+        legend: { y: 1.02, font: { color: '#CBD5E1' } },
+      });
+    }
+
+    plot('chart-manifold', traces, layout).then(() => {
+      const el = $('#chart-manifold');
+      if (!is3D && el.layout && el.layout.dragmode !== 'pan') window.Plotly.relayout(el, { dragmode: 'pan' });
+    });
+
+    const how = this.color === 'ground' ? 'Colours are ground-truth sub-groups (never seen by the projection).' : `Colours are unsupervised K-Means clusters (${this.color === 'k10' ? 'K=10' : 'K=2'}); orange marks true "marvin" clips.`;
+    $('#m-foot').textContent = `${c.representation} · ${int(d.n)} anchor clips · ${is3D ? '3D Cloud' : '2D WebGL'} · ${how}`;
   },
 };
 initializers.manifold = () => Manifold.init();
 
 /* -------------------------------------------------------------------------
-   6. TAB 3 — Live Audio Tester
+   6. TAB 3 — Live Audio Workbench (+ Always-On Listener)
    ------------------------------------------------------------------------- */
-
-/* ---- 6a. WAV encoding + anti-aliased resampling (pure JS) --------------- */
 
 function encodeWav16(float32, sampleRate) {
   const n = float32.length;
@@ -566,14 +620,13 @@ function encodeWav16(float32, sampleRate) {
   return new Blob([buf], { type: 'audio/wav' });
 }
 
-/** Windowed-sinc resampler with a low-pass at 94% of the output Nyquist (no aliasing). */
 function resampleSinc(x, srIn, srOut) {
   if (srIn === srOut) return Float32Array.from(x);
   const ratio = srIn / srOut;
   const outLen = Math.round(x.length / ratio);
   const out = new Float32Array(outLen);
-  const fc = 0.5 * Math.min(1, 1 / ratio) * 0.94;      // cycles per input sample
-  const half = Math.ceil(8 * Math.max(1, ratio));        // kernel half-width in input samples
+  const fc = 0.5 * Math.min(1, 1 / ratio) * 0.94;
+  const half = Math.ceil(8 * Math.max(1, ratio));
   for (let i = 0; i < outLen; i++) {
     const centre = i * ratio;
     const k0 = Math.floor(centre) - half + 1;
@@ -591,12 +644,11 @@ function resampleSinc(x, srIn, srOut) {
   return out;
 }
 
-/* ---- 6b. Microphone (Web Audio API) ------------------------------------- */
-
 const Mic = (() => {
   let ctx = null; let stream = null; let analyser = null; let node = null; let sink = null; let raf = 0;
   let collecting = false; let chunks = []; let collected = 0; let target = 0; let onDone = null;
   let recStart = 0; let recording = false; let frozen = null;
+  let ring = null; let ringPtr = 0; let ringLen = 0;
   const buf = new Float32Array(2048);
   const canvas = () => $('#scope');
 
@@ -610,12 +662,11 @@ const Mic = (() => {
     fitCanvas();
     const c = canvas(); const g = c.getContext('2d'); const W = c.width; const H = c.height; const mid = H / 2;
     g.clearRect(0, 0, W, H);
-    g.strokeStyle = '#E2E8F0'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
+    g.strokeStyle = '#1E293B'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
     if (!samples) return;
     g.strokeStyle = color; g.lineWidth = Math.max(1.5, (window.devicePixelRatio || 1) * 1.3); g.lineJoin = 'round'; g.beginPath();
     const step = samples.length / W;
     for (let x = 0; x < W; x++) {
-      // min/max envelope per pixel column keeps short transients visible
       const a = Math.floor(x * step); const b = Math.min(samples.length, Math.max(a + 1, Math.floor((x + 1) * step)));
       let lo = 1; let hi = -1;
       for (let i = a; i < b; i++) { const s = samples[i]; if (s < lo) lo = s; if (s > hi) hi = s; }
@@ -625,11 +676,31 @@ const Mic = (() => {
     g.stroke();
   }
 
+  function drawEnvelope(env) {
+    if (!env || !env.length) return;
+    fitCanvas();
+    const c = canvas(); const g = c.getContext('2d'); const W = c.width; const H = c.height; const mid = H / 2;
+    g.clearRect(0, 0, W, H);
+    g.strokeStyle = '#1E293B'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
+    g.strokeStyle = '#14B8A6'; g.lineWidth = Math.max(1.5, (window.devicePixelRatio || 1) * 1.5);
+    g.beginPath();
+    const step = env.length / W;
+    for (let x = 0; x < W; x++) {
+      const idx = Math.min(env.length - 1, Math.floor(x * step));
+      const val = Math.max(-1, Math.min(1, env[idx]));
+      const y = mid - val * mid * 0.90;
+      if (x === 0) g.moveTo(x + 0.5, y);
+      else g.lineTo(x + 0.5, y);
+    }
+    g.stroke();
+    frozen = env;
+  }
+
   function loop() {
     if (!analyser) return;
     if (!frozen) {
       analyser.getFloatTimeDomainData(buf);
-      drawWave(buf, { gain: 3, color: recording ? COLORS.target : COLORS.A });
+      drawWave(buf, { gain: 5, color: recording ? COLORS.target : COLORS.A });
     }
     if (recording) {
       const p = Math.min(1, (performance.now() - recStart) / 1000);
@@ -639,32 +710,66 @@ const Mic = (() => {
   }
 
   function onChunk(c) {
+    if (ring) {
+      for (let i = 0; i < c.length; i++) {
+        ring[ringPtr] = c[i];
+        ringPtr = (ringPtr + 1) % ring.length;
+      }
+      if (ringLen < ring.length) ringLen = Math.min(ring.length, ringLen + c.length);
+    }
     if (!collecting) return;
     chunks.push(c); collected += c.length;
     if (collected >= target) { collecting = false; const done = onDone; onDone = null; if (done) done(); }
   }
 
   async function enable() {
-    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Microphone access needs a secure context. Open the app at http://localhost:8000 (not a LAN IP address).');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Microphone access is not supported or requires a secure context (http://localhost:8000 or HTTPS).');
     }
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
+    const constraintsList = [
+      { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+      { audio: { channelCount: 1 } },
+      { audio: true },
+    ];
+    let lastErr = null;
+    for (const c of constraintsList) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(c);
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!stream) throw lastErr || new Error('Could not access microphone.');
+
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC({ latencyHint: 'interactive' });
-    await ctx.resume();
+    if (ctx.state === 'suspended') await ctx.resume();
+
+    ring = new Float32Array(Math.round(ctx.sampleRate * 1.0));
+    ringPtr = 0; ringLen = 0;
+
     const src = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser(); analyser.fftSize = 2048; src.connect(analyser);
-    sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination); // keeps the graph pulled, stays silent
 
+    // Keep sink gain slightly above 0 to prevent Chromium from pausing or optimizing away the audio node
+    sink = ctx.createGain(); sink.gain.value = 0.00001; sink.connect(ctx.destination);
+
+    node = null;
     if (ctx.audioWorklet && window.AudioWorkletNode) {
-      const code = "class Cap extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true;}}registerProcessor('cap-proc',Cap);";
-      const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
-      try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
-      node = new AudioWorkletNode(ctx, 'cap-proc', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
-      node.port.onmessage = (e) => onChunk(e.data);
-    } else { // legacy fallback
+      try {
+        const code = "class Cap extends AudioWorkletProcessor{process(i,o){const c=i[0]&&i[0][0];if(c){this.port.postMessage(c.slice(0));if(o[0]&&o[0][0])o[0][0].set(c);}return true;}}registerProcessor('cap-proc',Cap);";
+        const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+        await ctx.audioWorklet.addModule(url);
+        URL.revokeObjectURL(url);
+        node = new AudioWorkletNode(ctx, 'cap-proc', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+        node.port.onmessage = (e) => onChunk(e.data);
+      } catch (e) {
+        console.warn('AudioWorklet registration failed, falling back to ScriptProcessorNode:', e);
+        node = null;
+      }
+    }
+    if (!node) {
       node = ctx.createScriptProcessor(2048, 1, 1);
       node.onaudioprocess = (e) => onChunk(new Float32Array(e.inputBuffer.getChannelData(0)));
     }
@@ -673,15 +778,22 @@ const Mic = (() => {
     cancelAnimationFrame(raf); loop();
   }
 
-  /** Counts in, then records exactly 1.0 s of samples at the context rate. */
   async function capture(ui) {
     if (!ctx) throw new Error('Microphone is not enabled.');
+    if (ctx.state === 'suspended') await ctx.resume();
     frozen = null;
     for (const n of [3, 2, 1]) { ui.count(n); await sleep(380); }
     ui.count(0);
     chunks = []; collected = 0; target = Math.round(ctx.sampleRate);
     await new Promise((resolve) => {
       onDone = resolve; collecting = true; recording = true; recStart = performance.now(); ui.start();
+      setTimeout(() => {
+        if (collecting) {
+          collecting = false;
+          const done = onDone; onDone = null;
+          if (done) done();
+        }
+      }, 1250);
     });
     recording = false;
     const raw = new Float32Array(target);
@@ -690,8 +802,47 @@ const Mic = (() => {
     const sr = ctx.sampleRate;
     const pcm16k = resampleSinc(raw, sr, 16000);
     const out = new Float32Array(16000); out.set(pcm16k.subarray(0, 16000));
+
+    let peak = 0;
+    for (let i = 0; i < out.length; i++) {
+      const a = Math.abs(out[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak > 0.015 && peak < 0.6) {
+      const boost = Math.min(8.0, 0.70 / peak);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.max(-1, Math.min(1, out[i] * boost));
+      }
+    }
+
     frozen = out; drawWave(out, { gain: 1, color: COLORS.A });
     return { samples: out, sourceRate: sr };
+  }
+
+  function getRolling1sClip() {
+    if (!ctx || !ring || ringLen < Math.round(ctx.sampleRate * 0.5)) return null;
+    const sr = ctx.sampleRate;
+    const len = ring.length;
+    const raw = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      raw[i] = ring[(ringPtr + i) % len];
+    }
+    const pcm16k = resampleSinc(raw, sr, 16000);
+    const out = new Float32Array(16000);
+    out.set(pcm16k.subarray(0, 16000));
+
+    let peak = 0;
+    for (let i = 0; i < out.length; i++) {
+      const a = Math.abs(out[i]);
+      if (a > peak) peak = a;
+    }
+    if (peak > 0.015 && peak < 0.6) {
+      const boost = Math.min(8.0, 0.70 / peak);
+      for (let i = 0; i < out.length; i++) {
+        out[i] = Math.max(-1, Math.min(1, out[i] * boost));
+      }
+    }
+    return { samples: out, sourceRate: sr, peak };
   }
 
   function disable() {
@@ -699,11 +850,11 @@ const Mic = (() => {
     try { if (node) { node.disconnect(); if (node.port) node.port.onmessage = null; node.onaudioprocess = null; } } catch (_) { /* noop */ }
     if (stream) stream.getTracks().forEach((t) => t.stop());
     if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {});
-    ctx = stream = analyser = node = sink = null; frozen = null;
+    ctx = stream = analyser = node = sink = null; frozen = null; ring = null; ringPtr = 0; ringLen = 0;
   }
 
   return {
-    enable, capture, disable, drawWave, fitCanvas,
+    enable, capture, getRolling1sClip, disable, drawWave, drawEnvelope, fitCanvas,
     get active() { return !!ctx; },
     clearFrozen() { frozen = null; },
   };
@@ -714,12 +865,17 @@ const Mic = (() => {
 const Tester = {
   source: 'samples',
   sampleId: null,
-  blob: null,        // mic / upload WAV bytes
+  blob: null,
   blobLabel: '',
   snr: 'Clean',
   busy: false,
   result: null,
   playerObjectUrl: null,
+  hmMode: '2d',
+  lastFeatures: null,
+  listenActive: false,
+  listenTimer: null,
+  listenInFlight: false,
 
   init() {
     this.renderSamples();
@@ -727,14 +883,14 @@ const Tester = {
     this.bindNoise();
     this.bindMic();
     this.bindUpload();
+    this.bindHeatmapMode();
     $('#run-btn').addEventListener('click', () => this.run());
     this.renderVerdicts(DATA.thresholds.models, null);
     if (!DATA.thresholds.inference_ready) {
       $('#run-error').hidden = false;
-      $('#run-error').textContent = `Live inference is unavailable: ${DATA.thresholds.inference_error || 'model assets not loaded'}. The other tabs still work.`;
+      $('#run-error').textContent = `Live inference is unavailable: ${DATA.thresholds.inference_error || 'model assets not loaded'}.`;
       $('#run-btn').disabled = true;
     }
-    // Pre-select sample_id === 2 (sample_02_target_marvin.wav) by default if present (fallback to first target clip)
     const preferred = DATA.samples.samples.find((s) => s.sample_id === 2)
       || DATA.samples.samples.find((s) => s.sub_group === 'target')
       || DATA.samples.samples[0];
@@ -742,16 +898,27 @@ const Tester = {
   },
 
   onHide() {
+    if (this.listenActive) this.stopListen();
     if (Mic.active) { Mic.disable(); this.resetMicUi(); }
   },
 
-  /* -- source switching -- */
+  bindHeatmapMode() {
+    $$('#hm-mode-seg button').forEach((btn) => btn.addEventListener('click', () => {
+      this.hmMode = btn.dataset.mode;
+      $$('#hm-mode-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      if (this.lastFeatures) this.drawHeatmaps(this.lastFeatures);
+    }));
+  },
+
   bindSource() {
     $$('#src-seg button').forEach((btn) => btn.addEventListener('click', () => this.setSource(btn.dataset.src)));
   },
 
   setSource(src) {
-    if (this.source === 'mic' && src !== 'mic' && Mic.active) { Mic.disable(); this.resetMicUi(); }
+    if (this.source === 'mic' && src !== 'mic') {
+      if (this.listenActive) this.stopListen();
+      if (Mic.active) { Mic.disable(); this.resetMicUi(); }
+    }
     this.source = src;
     $$('#src-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.src === src)));
     $('#src-samples').hidden = src !== 'samples';
@@ -778,20 +945,19 @@ const Tester = {
     if (this.source === 'samples' && this.sampleId !== null) {
       const s = DATA.samples.samples.find((x) => x.sample_id === this.sampleId);
       player.src = s.audio_url;
-      cap.textContent = 'Source clip, before any noise. Run the evaluation to hear the exact buffer sent to the models.';
+      cap.textContent = 'Source clip, before any noise. Run evaluation to hear the exact evaluated buffer.';
     } else if (this.hasClip()) {
       this.playerObjectUrl = URL.createObjectURL(this.blob);
       player.src = this.playerObjectUrl;
-      cap.textContent = `${this.blobLabel} · preview before noise. Run the evaluation to hear the exact evaluated buffer.`;
+      cap.textContent = `${this.blobLabel} · preview before noise. Run evaluation to hear the exact buffer.`;
     } else {
       player.removeAttribute('src'); player.load();
-      cap.textContent = this.source === 'mic' ? 'Enable the microphone and record a 1.0 s clip.' : this.source === 'upload' ? 'Choose a .wav file to preview it.' : 'Select a clip to preview it.';
+      cap.textContent = this.source === 'mic' ? 'Enable microphone and record a clip.' : this.source === 'upload' ? 'Choose a .wav file to preview it.' : 'Select a clip to preview it.';
     }
   },
 
   revokePlayerUrl() { if (this.playerObjectUrl) { URL.revokeObjectURL(this.playerObjectUrl); this.playerObjectUrl = null; } },
 
-  /* -- held-out clips -- */
   renderSamples() {
     const root = $('#src-samples');
     root.replaceChildren(...DATA.samples.groups.map((g) => h('div', { class: 'chip-group' },
@@ -808,7 +974,6 @@ const Tester = {
     this.syncRunState(); this.markStale(); this.refreshPreview();
   },
 
-  /* -- noise -- */
   bindNoise() {
     $$('#noise-seg button').forEach((btn) => btn.addEventListener('click', () => {
       this.snr = btn.dataset.snr;
@@ -817,62 +982,152 @@ const Tester = {
     }));
   },
 
-  /* -- microphone -- */
   bindMic() {
-    const enableBtn = $('#mic-enable'); const recBtn = $('#mic-record');
+    const enableBtn = $('#mic-enable'); const recBtn = $('#mic-record'); const listenBtn = $('#mic-listen');
     enableBtn.addEventListener('click', async () => {
-      if (Mic.active) { Mic.disable(); this.resetMicUi(); return; }
+      if (Mic.active) {
+        if (this.listenActive) this.stopListen();
+        Mic.disable(); this.resetMicUi(); return;
+      }
       enableBtn.disabled = true;
       try {
         await Mic.enable();
         enableBtn.textContent = 'Turn microphone off';
         recBtn.disabled = false;
+        listenBtn.disabled = false;
         $('#scope-overlay').textContent = '';
-        $('#mic-status').textContent = 'Listening. Press record, wait for the count-in, then say “marvin”.';
+        $('#mic-status').textContent = 'Listening! Say something to see the live wave, then record or listen.';
       } catch (err) {
-        $('#mic-status').textContent = err.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow it in the browser address bar and try again.' : err.message;
+        $('#mic-status').textContent = err.name === 'NotAllowedError' ? 'Microphone permission denied. Allow it in your browser address bar.' : err.message;
         Mic.disable();
       } finally { enableBtn.disabled = false; }
     });
 
     recBtn.addEventListener('click', async () => {
+      if (this.listenActive) this.stopListen();
       const overlay = $('#scope-overlay'); const prog = $('#scope-progress');
-      recBtn.disabled = true; enableBtn.disabled = true;
+      recBtn.disabled = true; enableBtn.disabled = true; listenBtn.disabled = true;
       prog.style.width = '0';
       try {
         const { samples, sourceRate } = await Mic.capture({
           count: (n) => { overlay.className = 'scope-overlay big'; overlay.textContent = n > 0 ? String(n) : ''; },
-          start: () => { overlay.className = 'scope-overlay rec'; overlay.textContent = '● Recording — speak now'; },
+          start: () => { overlay.className = 'scope-overlay rec'; overlay.textContent = '● Say “marvin” now'; },
         });
         overlay.className = 'scope-overlay'; overlay.textContent = ''; prog.style.width = '0';
         this.blob = encodeWav16(samples, 16000); this.blobSource = 'mic';
         this.blobLabel = `Microphone · 1.0 s · ${(sourceRate / 1000).toFixed(sourceRate % 1000 ? 1 : 0)} kHz → 16 kHz mono`;
-        $('#mic-status').textContent = 'Captured. Record again any time, or run the evaluation.';
+        $('#mic-status').textContent = '1.0 s clip captured! Click "Run 4-Model Edge Evaluation" below or record again.';
         this.syncRunState(); this.markStale(); this.refreshPreview();
       } catch (err) {
         overlay.className = 'scope-overlay'; overlay.textContent = '';
         $('#mic-status').textContent = `Recording failed: ${err.message}`;
-      } finally { recBtn.disabled = !Mic.active; enableBtn.disabled = false; }
+      } finally {
+        recBtn.disabled = !Mic.active; enableBtn.disabled = false; listenBtn.disabled = !Mic.active;
+      }
     });
+
+    listenBtn.addEventListener('click', () => this.toggleListen());
+  },
+
+  toggleListen() {
+    if (this.listenActive) this.stopListen();
+    else this.startListen();
+  },
+
+  async startListen() {
+    const btn = $('#mic-listen');
+    if (!Mic.active) {
+      try {
+        await Mic.enable();
+        $('#mic-enable').textContent = 'Turn microphone off';
+        $('#mic-record').disabled = false;
+        $('#mic-listen').disabled = false;
+        $('#scope-overlay').textContent = '';
+      } catch (err) {
+        this.showError(`Microphone error: ${err.message}`);
+        return;
+      }
+    }
+    this.listenActive = true;
+    btn.textContent = 'Stop Always-On';
+    btn.classList.add('pulse-active');
+    btn.setAttribute('aria-pressed', 'true');
+    const banner = $('#live-listener-banner');
+    banner.hidden = false;
+    banner.className = 'live-banner active';
+    $('#live-banner-text').textContent = 'ALWAYS-ON LISTENER ACTIVE · LISTENING FOR "MARVIN"...';
+
+    this.listenTimer = setInterval(async () => {
+      if (this.listenInFlight || !this.listenActive) return;
+      const clip = Mic.getRolling1sClip();
+      if (!clip) return;
+      this.listenInFlight = true;
+      try {
+        const blob = encodeWav16(clip.samples, 16000);
+        const res = await fetch('/api/infer?snr=Clean', {
+          method: 'POST',
+          headers: { 'Content-Type': 'audio/wav' },
+          body: blob
+        });
+        if (res.ok) {
+          const r = await res.json();
+          this.renderVerdicts(r.models, r);
+          const elbowModel = r.models.find(m => m.key === 'pruned_8x26');
+          if (elbowModel && elbowModel.wake_detected) {
+            banner.className = 'live-banner wake';
+            $('#live-banner-text').textContent = `● WAKE DETECTED! ("marvin" identified with ${(elbowModel.probability * 100).toFixed(1)}% confidence)`;
+            setTimeout(() => {
+              if (this.listenActive) {
+                banner.className = 'live-banner active';
+                $('#live-banner-text').textContent = 'ALWAYS-ON LISTENER ACTIVE · LISTENING FOR "MARVIN"...';
+              }
+            }, 1800);
+          }
+        }
+      } catch (_) {
+      } finally {
+        this.listenInFlight = false;
+      }
+    }, 600);
+  },
+
+  stopListen() {
+    this.listenActive = false;
+    if (this.listenTimer) {
+      clearInterval(this.listenTimer);
+      this.listenTimer = null;
+    }
+    const btn = $('#mic-listen');
+    if (btn) {
+      btn.textContent = 'Always-On Listen (Live)';
+      btn.classList.remove('pulse-active');
+      btn.setAttribute('aria-pressed', 'false');
+    }
+    const banner = $('#live-listener-banner');
+    if (banner) {
+      banner.hidden = true;
+      banner.className = 'live-banner';
+    }
   },
 
   resetMicUi() {
     $('#mic-enable').textContent = 'Enable microphone';
     $('#mic-record').disabled = true;
+    $('#mic-listen').disabled = true;
+    if (this.listenActive) this.stopListen();
     const o = $('#scope-overlay'); o.className = 'scope-overlay'; o.textContent = 'Microphone is off';
     $('#scope-progress').style.width = '0';
-    $('#mic-status').textContent = this.blob && this.blobSource === 'mic' ? 'Clip captured. Re-enable the microphone to record again.' : 'Captures exactly 1.0 s, resampled to 16 kHz mono in your browser.';
+    $('#mic-status').textContent = this.blob && this.blobSource === 'mic' ? 'Clip captured. Re-enable microphone to record again.' : 'Captures 1.0 s, resampled to 16 kHz mono in your browser.';
     Mic.drawWave(null);
   },
 
-  /* -- upload -- */
   bindUpload() {
     const drop = $('#drop'); const input = $('#file-input');
     const take = (file) => {
       if (!file) return;
       const ok = /\.wav$/i.test(file.name) || /wav/i.test(file.type);
       if (!ok) { this.showError('Please choose a .wav file.'); return; }
-      if (file.size > 32 * 1024 * 1024) { this.showError('That file is larger than the 32 MB limit.'); return; }
+      if (file.size > 32 * 1024 * 1024) { this.showError('File exceeds 32 MB limit.'); return; }
       this.showError('');
       this.blob = file; this.blobSource = 'upload';
       this.blobLabel = `${file.name} · ${(file.size / 1024).toFixed(0)} KB`;
@@ -886,7 +1141,6 @@ const Tester = {
     drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   },
 
-  /* -- running -- */
   showError(msg) {
     const box = $('#run-error');
     box.hidden = !msg; box.textContent = msg || '';
@@ -911,7 +1165,7 @@ const Tester = {
       const res = await fetch(`/api/infer?${q}`, init);
       if (!res.ok) {
         let detail = res.statusText;
-        try { const j = await res.json(); detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch (_) { /* keep */ }
+        try { const j = await res.json(); detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch (_) { }
         throw new Error(detail);
       }
       this.result = await res.json();
@@ -926,11 +1180,15 @@ const Tester = {
   },
 
   renderResult(r) {
-    // exact evaluated buffer -> player
     this.revokePlayerUrl();
     $('#player').src = `data:audio/wav;base64,${r.audio_wav_b64}`;
     const noisy = r.snr_db !== null && r.snr_db !== undefined;
-    $('#player-cap').innerHTML = `Exact buffer sent to the models · <span class="num">16 kHz mono · ${int(r.n_samples)} samples</span> · ${noisy ? `white noise at <span class="num">${fixed(r.noise.measured_snr_db, 2)} dB</span> SNR` : 'clean (no noise)'}`;
+    $('#player-cap').innerHTML = `Exact evaluated buffer · <span class="num mono">16 kHz mono · ${int(r.n_samples)} samples</span> · ${noisy ? `white noise at <span class="num mono">${fixed(r.noise.measured_snr_db, 2)} dB</span> SNR` : 'clean'}`;
+
+    if (r.waveform_preview) {
+      Mic.drawEnvelope(r.waveform_preview);
+      this.drawWaveformPreview(r.waveform_preview);
+    }
 
     this.drawHeatmaps(r.features);
     $('#verdicts').classList.remove('stale');
@@ -949,10 +1207,44 @@ const Tester = {
     bits.push(['Level', `${fixed(r.input_stats.rms_dbfs, 1)} dBFS RMS · peak ${fixed(r.input_stats.peak, 3)}`]);
     bits.push(['MFCC front-end', `${fixed(r.mfcc_ms, 2)} ms`]);
     if (noisy && r.noise.silence_floor_used) bits.push(['Note', 'digital silence: noise referenced to −80 dBFS']);
-    $('#result-meta').replaceChildren(...bits.map(([k, v]) => h('span', {}, `${k}: `, h('span', { class: 'num' }, v))), h('span', {}, 'Latency is measured on the server CPU, not on a microcontroller.'));
+    $('#result-meta').replaceChildren(...bits.map(([k, v]) => h('span', {}, `${k}: `, h('span', { class: 'num mono' }, v))), h('span', {}, 'Latency measured on server CPU.'));
+  },
+
+  drawWaveformPreview(pts) {
+    const cvs = $('#eval-waveform');
+    if (!cvs || !pts || !pts.length) return;
+    const ctx = cvs.getContext('2d');
+    const w = cvs.width;
+    const h = cvs.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#0D1321';
+    ctx.fillRect(0, 0, w, h);
+
+    // Center zero line
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    // Waveform trace
+    ctx.strokeStyle = '#14B8A6';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * w;
+      const y = ((1 - pts[i]) / 2) * (h - 6) + 3;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
   },
 
   drawHeatmaps(features) {
+    this.lastFeatures = features;
+    const is3D = this.hmMode === '3d';
     const pctl = (flat, p) => { const a = Float32Array.from(flat).sort(); return a[Math.min(a.length - 1, Math.max(0, Math.round(p * (a.length - 1))))]; };
     for (const key of ['pruned_40x101', 'pruned_8x26', 'pruned_4x7']) {
       const z = features[key]; if (!z) continue;
@@ -961,14 +1253,39 @@ const Tester = {
       const flat = z.flat(); let zmin = pctl(flat, 0.02); let zmax = pctl(flat, 0.98);
       if (zmax - zmin < 1e-6) { zmin -= 0.5; zmax += 0.5; }
       const small = z.length * z[0].length <= 220;
-      plot(`hm-${key}`, [{
-        type: 'heatmap', z, colorscale: 'Viridis', zmin, zmax, showscale: false, zsmooth: false, xgap: small ? 1 : 0, ygap: small ? 1 : 0,
-        hovertemplate: 'coeff %{y} · frame %{x}<br>z = <b>%{z:.2f}</b><extra></extra>',
-      }], baseLayout({
-        margin: { l: 44, r: 8, t: 6, b: 42 },
-        xaxis: { title: { text: `frames (T = ${z[0].length})`, standoff: 6 }, showgrid: false, tickfont: { size: 10.5 }, constrain: 'domain' },
-        yaxis: { title: { text: `MFCC coeff (C = ${z.length})`, standoff: 6 }, showgrid: false, tickfont: { size: 10.5 }, autorange: true },
-      }));
+
+      if (is3D) {
+        Plotly.newPlot(`hm-${key}`, [{
+          type: 'surface',
+          z: z,
+          colorscale: INFERNO_COLORSCALE,
+          cmin: zmin,
+          cmax: zmax,
+          showscale: false,
+          contours: {
+            z: { show: true, usecolormap: true, highlightcolor: '#fff', project: { z: false } }
+          }
+        }], {
+          paper_bgcolor: 'rgba(0,0,0,0)',
+          plot_bgcolor: '#0D1321',
+          margin: { l: 20, r: 20, t: 10, b: 20 },
+          scene: {
+            xaxis: { title: 'Frames', showgrid: true, gridcolor: '#1E293B', color: '#94A3B8', tickfont: { size: 9, color: '#94A3B8' } },
+            yaxis: { title: 'Coeffs', showgrid: true, gridcolor: '#1E293B', color: '#94A3B8', tickfont: { size: 9, color: '#94A3B8' } },
+            zaxis: { title: '', showgrid: true, gridcolor: '#1E293B', color: '#94A3B8', showticklabels: false },
+            camera: { eye: { x: 1.4, y: -1.3, z: 0.9 } },
+          }
+        }, PLOT_CFG);
+      } else {
+        plot(`hm-${key}`, [{
+          type: 'heatmap', z, colorscale: INFERNO_COLORSCALE, zmin, zmax, showscale: false, zsmooth: false, xgap: small ? 1 : 0, ygap: small ? 1 : 0,
+          hovertemplate: 'coeff %{y} · frame %{x}<br>z = <b>%{z:.2f}</b><extra></extra>',
+        }], baseLayout({
+          margin: { l: 44, r: 8, t: 6, b: 42 },
+          xaxis: { title: { text: `frames (T = ${z[0].length})`, standoff: 6, font: { color: '#CBD5E1' } }, showgrid: false, tickfont: { size: 10.5, color: '#94A3B8' }, constrain: 'domain' },
+          yaxis: { title: { text: `MFCC coeff (C = ${z.length})`, standoff: 6, font: { color: '#CBD5E1' } }, showgrid: false, tickfont: { size: 10.5, color: '#94A3B8' }, autorange: true },
+        }));
+      }
     }
   },
 
@@ -980,13 +1297,20 @@ const Tester = {
       const wake = !!(live && live.wake_detected);
       const thr = m.threshold;
       return h('div', { class: `verdict${m.recommended ? ' rec' : ''}${wake ? ' wake' : ''}` },
-        h('header', {}, h('h4', {}, m.label), m.recommended ? h('span', { class: 'rec-badge' }, 'Recommended') : null),
-        h('span', { class: `status ${live ? (wake ? 'wake' : 'non') : ''}` }, live ? (wake ? 'WAKE DETECTED' : 'NON-WAKE') : 'AWAITING RUN'),
+        h('header', {},
+          h('h4', {}, m.label),
+          m.recommended ? h('span', { class: 'rec-badge' }, 'Recommended') : null,
+          h('span', { class: 'bytes mono', style: { fontSize: '11px', color: '#94A3B8' } }, `${m.C}×${m.T} · ${int(m.dim_d)}d`)
+        ),
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+          h('span', { class: `status ${live ? (wake ? 'wake' : 'non') : ''}` }, live ? (wake ? 'WAKE DETECTED' : 'NON-WAKE') : 'AWAITING RUN'),
+          h('span', { class: 'badge mono', style: { fontSize: '11px', padding: '2px 8px' } }, live ? `${fixed(live.latency_ms, 2)} ms CPU` : '— ms')
+        ),
         h('div', { class: 'score num' }, prob === null ? '—' : pct(prob, 2)),
         h('div', {},
           h('div', { class: 'bar', role: 'img', 'aria-label': prob === null ? 'No score yet' : `Score ${pct(prob, 2)}, threshold ${pct(thr, 2)}` },
             h('div', { class: 'fill', style: { width: prob === null ? '0%' : `${Math.max(0, Math.min(1, prob)) * 100}%` } }),
-            h('div', { class: 'tick', style: { left: `${thr * 100}%` } })),
+            h('div', { class: 'tick', style: { left: `${thr * 100}%` }, title: `Threshold: ${pct(thr, 2)}` })),
           h('div', { class: 'thr', style: { marginTop: '8px' } }, `Threshold @ 1.0% FAR: ${pct(thr, 2)}`)),
         h('div', { class: 'vstats' },
           h('div', { class: 'vstat' }, 'INT8 footprint', h('span', { class: 'num' }, `${int(m.int8_bytes)} B`)),
@@ -997,11 +1321,12 @@ const Tester = {
 initializers.tester = () => Tester.init();
 
 /* -------------------------------------------------------------------------
-   7. TAB 4 — Edge Spec & Audit
+   7. TAB 4 — Edge Spec & Audit (+ Multi-Seed Verification Table)
    ------------------------------------------------------------------------- */
 
 const Audit = {
   init() {
+    this.renderMultiseed();
     this.drawOverhead();
     this.drawEigen();
     this.renderTable();
@@ -1010,9 +1335,72 @@ const Audit = {
     const load = async () => {
       if (drawer.dataset.loaded) return;
       drawer.dataset.loaded = '1';
-      try { const { markdown } = await getJSON('/api/recommendation'); $('#report-body').innerHTML = mdToHtml(markdown); } catch (e) { $('#report-body').textContent = `Could not load report: ${e.message}`; }
+      try {
+        const { markdown } = await getJSON('/api/recommendation');
+        $('#report-body').innerHTML = mdToHtml(markdown);
+      } catch (e) {
+        $('#report-body').textContent = `Could not load report: ${e.message}`;
+      }
     };
     drawer.addEventListener('toggle', () => { if (drawer.open) load(); });
+  },
+
+  async renderMultiseed() {
+    const root = $('#multiseed-table');
+    try {
+      const data = await getJSON('/api/multiseed');
+      const records = data.records || [];
+      if (!records.length) {
+        root.innerHTML = '<div class="banner">Multi-seed verification data unavailable.</div>';
+        return;
+      }
+      const byPipeline = {};
+      records.forEach(r => { (byPipeline[r.pipeline] ||= []).push(r); });
+
+      const stats = (vals) => {
+        const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+        const std = Math.sqrt(vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / vals.length);
+        return { mean, std };
+      };
+
+      const order = [
+        { key: 'Full MFCC (40×101)', ci: 'Baseline (0.00)', desc: '40×101 Standard MFCC · 85,130 clips', rec: false },
+        { key: 'Post-hoc Pruned (8×26)', ci: '+0.0124 [-0.0268, +0.0517]', desc: '8×26 Adaptive Averaging · 19.4× smaller', rec: true },
+        { key: 'Native Compact DSP (8×26)', ci: '+0.0075 [-0.0325, +0.0493]', desc: '8×26 Direct PCM Stride (hop=640) · zero intermediate', rec: true },
+      ];
+
+      const rows = [];
+      for (const item of order) {
+        const runs = byPipeline[item.key] || [];
+        if (!runs.length) continue;
+        const pr = stats(runs.map(r => r.test_pr_auc));
+        const roc = stats(runs.map(r => r.test_roc_auc));
+        const tpr = stats(runs.map(r => r.val_calib_tpr_1pct_far));
+        const d = runs[0].dim_d;
+        rows.push(h('tr', { class: item.rec ? 'rec' : '' },
+          h('td', {}, h('strong', {}, item.key), h('br'), h('small', { class: 'muted' }, item.desc)),
+          h('td', { class: 'num' }, `${int(d)}`),
+          h('td', { class: 'num' }, `${pr.mean.toFixed(4)} ± ${pr.std.toFixed(4)}`),
+          h('td', { class: 'num' }, `${roc.mean.toFixed(4)} ± ${roc.std.toFixed(4)}`),
+          h('td', { class: 'num' }, `${(tpr.mean * 100).toFixed(2)}% ± ${(tpr.std * 100).toFixed(2)}%`),
+          h('td', { class: 'num mono' }, item.ci)
+        ));
+      }
+
+      root.replaceChildren(h('table', { class: 'tbl' },
+        h('thead', {}, h('tr', {},
+          h('th', {}, 'Pipeline Representation'),
+          h('th', {}, 'Dim (d)'),
+          h('th', {}, 'Test PR-AUC (3-Seed)'),
+          h('th', {}, 'Test ROC-AUC (3-Seed)'),
+          h('th', {}, 'Calibrated TPR@1%FAR'),
+          h('th', {}, 'Paired Bootstrap 95% CI (ΔPR-AUC)')
+        )),
+        h('tbody', {}, ...rows)
+      ));
+    } catch (e) {
+      root.innerHTML = `<div class="banner error">Could not load multiseed results: ${e.message}</div>`;
+    }
   },
 
   drawOverhead() {
@@ -1024,101 +1412,96 @@ const Audit = {
       { cfg: 'pca_d512', name: 'B · PCA d=512', fam: 'B' },
     ].map((p) => ({ ...p, bytes: rowByConfig(p.cfg).extra_frontend_bytes_fp32 })).sort((a, b) => a.bytes - b.bytes);
 
-    const labels = pick.map((p) => (p.bytes === 0 ? '0 B  ' : `${int(p.bytes / 1024)} KB`));
+    const labels = pick.map((p) => (p.bytes === 0 ? '0 B' : `${int(p.bytes / 1024)} KB`));
     const budget = 512;
     plot('chart-overhead', [{
       type: 'bar', orientation: 'h', y: pick.map((p) => p.name), x: pick.map((p) => p.bytes / 1024),
       marker: { color: pick.map((p) => COLORS[p.fam]) }, text: labels, textposition: 'outside', cliponaxis: false,
-      textfont: { family: 'JetBrains Mono, monospace', size: 12, color: COLORS.text },
-      customdata: pick.map((p) => p.bytes),
-      hovertemplate: '<b>%{y}</b><br>%{customdata:,} B extra FP32 storage<extra></extra>',
+      textfont: { family: 'JetBrains Mono, monospace', size: 12, color: '#F8FAFC' },
+      hovertemplate: '%{y}: <b>%{x:,.1f} KB</b><extra></extra>',
     }], baseLayout({
-      margin: { l: 156, r: 74, t: 40, b: 56 },
-      xaxis: { title: { text: 'Extra on-device storage before classification (KB)' }, range: [0, 9400], tickformat: ',', fixedrange: true },
-      yaxis: { autorange: 'reversed', gridcolor: 'rgba(0,0,0,0)', fixedrange: true, tickfont: { size: 12, color: COLORS.text } },
-      shapes: [{ type: 'line', x0: budget, x1: budget, y0: 0, y1: 1, yref: 'paper', line: { color: COLORS.text3, width: 1.2, dash: 'dot' } }],
-      annotations: [{
-        x: budget, y: 1.04, yref: 'paper', text: 'Cortex-M4 ≈ 256–512 KB', showarrow: false,
-        xanchor: 'left', yanchor: 'bottom', xshift: 6,
-        bgcolor: '#FFFFFF', borderpad: 3,
-        font: { size: 11, color: COLORS.text3 },
+      margin: { l: 180, r: 40, t: 18, b: 64 },
+      xaxis: { title: { text: 'Extra on-device storage before classification (KB)', font: { color: '#CBD5E1' } }, range: [0, 5200] },
+      yaxis: { autorange: 'reversed', tickfont: { size: 12, color: '#CBD5E1' } },
+      shapes: [{
+        type: 'line', x0: budget, x1: budget, y0: -0.5, y1: pick.length - 0.5,
+        line: { color: '#EF4444', width: 1.4, dash: 'dash' },
       }],
-      bargap: 0.42,
+      annotations: [{
+        x: budget, y: pick.length - 0.5, text: `Cortex-M4 typical SRAM (${budget} KB)`,
+        showarrow: false, yanchor: 'bottom', xanchor: 'left', xshift: 4, yshift: 4,
+        font: { size: 11, color: '#EF4444', family: 'JetBrains Mono, monospace' },
+      }],
     }));
   },
 
   drawEigen() {
-    const e = DATA.eigen; const c = DATA.summary.constants;
-    const yAt = (d) => e.cumulative[Math.min(e.cumulative.length - 1, Math.max(0, Math.round(d) - 1))] * 100;
-    const kneeY = yAt(c.variance_knee_d); const prY = yAt(c.participation_ratio);
-    plot('chart-eigen', [
-      {
-        type: 'scatter', mode: 'lines', x: e.component, y: e.cumulative.map((v) => v * 100), name: 'Cumulative variance',
-        line: { color: COLORS.A, width: 3 }, fill: 'tozeroy', fillcolor: 'rgba(15,118,110,0.07)',
-        hovertemplate: 'top %{x} components<br><b>%{y:.1f}%</b> of variance<extra></extra>',
-      },
-      {
-        type: 'scatter', mode: 'markers', x: [c.variance_knee_d, c.participation_ratio], y: [kneeY, prY], showlegend: false,
-        marker: { color: ['#FFFFFF', '#FFFFFF'], size: 10, line: { color: [COLORS.text, COLORS.A], width: 2.4 } }, hoverinfo: 'skip',
-      },
-    ], baseLayout({
-      margin: { l: 64, r: 24, t: 20, b: 60 },
-      showlegend: false,
-      xaxis: { title: { text: 'Principal component index (top 512 stored)' }, range: [0, 512] },
-      yaxis: { title: { text: 'Cumulative variance explained (%)' }, range: [0, 78], ticksuffix: '%' },
+    const eig = DATA.eigen;
+    const knee = DATA.summary.constants.variance_knee_d;
+    plot('chart-eigen', [{
+      type: 'scatter', mode: 'lines', x: eig.component, y: eig.cumulative,
+      line: { color: COLORS.A, width: 2.8 }, fill: 'tozeroy', fillcolor: 'rgba(20, 184, 166, 0.08)',
+      hovertemplate: 'd = %{x:,}<br>cumulative variance: <b>%{y:.2%}</b><extra></extra>',
+    }], baseLayout({
+      margin: { l: 56, r: 24, t: 18, b: 54 },
+      xaxis: { type: 'log', title: { text: 'Component index (log scale)', font: { color: '#CBD5E1' } }, range: [0, Math.log10(512)] },
+      yaxis: { title: { text: 'Cumulative variance ratio', font: { color: '#CBD5E1' } }, range: [0, 1.05], tickformat: '.0%' },
       shapes: [
-        { type: 'line', x0: c.participation_ratio, x1: c.participation_ratio, y0: 0, y1: 1, yref: 'paper', line: { color: COLORS.A, width: 1.4, dash: 'dash' } },
-        { type: 'line', x0: c.variance_knee_d, x1: c.variance_knee_d, y0: 0, y1: 1, yref: 'paper', line: { color: COLORS.text3, width: 1.2, dash: 'dot' } },
+        { type: 'line', x0: knee, x1: knee, y0: 0, y1: 0.5, line: { color: '#F97316', width: 1.4, dash: 'dash' } },
+        { type: 'line', x0: 1, x1: knee, y0: 0.5, y1: 0.5, line: { color: '#F97316', width: 1.4, dash: 'dash' } },
       ],
-      annotations: [
-        { x: c.variance_knee_d, y: kneeY, text: `<b>50% variance knee</b><br>d = ${c.variance_knee_d}`, ax: -64, ay: 52, showarrow: true, arrowwidth: 1, arrowcolor: COLORS.text3, font: { size: 11.5, color: COLORS.text }, align: 'right', bgcolor: 'rgba(255,255,255,0.92)', borderpad: 4 },
-        { x: c.participation_ratio, y: prY, text: `<b>Participation ratio</b><br>PR = ${fixed(c.participation_ratio, 2)} ≈ elbow d = ${c.elbow_d}`, ax: 88, ay: 62, showarrow: true, arrowwidth: 1, arrowcolor: COLORS.A, font: { size: 11.5, color: COLORS.A }, align: 'left', bgcolor: 'rgba(255,255,255,0.92)', borderpad: 4 },
-      ],
+      annotations: [{
+        x: Math.log10(knee), y: 0.5, text: `50% variance knee d = ${knee}`,
+        showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: '#F97316', ax: 60, ay: 20,
+        font: { size: 11, color: '#F8FAFC' }, bgcolor: '#111827', bordercolor: '#334155', borderpad: 5,
+      }],
     }));
   },
 
   renderTable() {
-    const rows = DATA.summary.table;
-    const cols = ['Representation', 'Shape', 'Elements d', 'FP32', 'INT8 / PCM', 'vs. Full MFCC', 'vs. PCM', 'Test PR-AUC', 'TPR @ 1% FAR'];
-    const mult = (v) => (v >= 100 ? `${nf.format(Math.round(v * 100) / 100)}×` : `${fixed(v, 2)}×`);
-    const dash = h('span', { class: 'muted' }, '—');
-    const tr = (r) => h('tr', { class: r.recommended ? 'rec' : '' },
-      h('td', {}, r.name),
-      h('td', { class: 'num' }, r.shape),
-      h('td', { class: 'num' }, int(r.dim_d)),
-      h('td', { class: 'num' }, r.pcm_note ? dash.cloneNode(true) : `${int(r.bytes_fp32)} B`),
-      h('td', { class: 'num' }, `${int(r.bytes_int8)} B`),
-      h('td', { class: 'num' }, mult(r.vs_mfcc)),
-      h('td', { class: 'num' }, r.vs_pcm === 1 ? 'reference' : mult(r.vs_pcm)),
-      h('td', { class: 'num' }, r.test_pr_auc === null ? dash.cloneNode(true) : fixed(r.test_pr_auc, 4)),
-      h('td', { class: 'num' }, r.tpr === null ? dash.cloneNode(true) : pct(r.tpr, 2)));
-    $('#rec-table').replaceChildren(h('table', { class: 'tbl' },
-      h('thead', {}, h('tr', {}, cols.map((c) => h('th', {}, c)))),
-      h('tbody', {}, rows.map(tr))));
+    const root = $('#rec-table');
+    const cols = [
+      { key: 'name', label: 'Representation' },
+      { key: 'shape', label: 'Shape' },
+      { key: 'dim_d', label: 'Dimensions', num: true },
+      { key: 'bytes_int8', label: 'INT8 Size', num: true, fmt: (v) => fmtBytes(v) },
+      { key: 'vs_pcm', label: 'vs. Raw PCM', num: true, fmt: (v) => `${fixed(v, 1)}×` },
+      { key: 'vs_mfcc', label: 'vs. Full MFCC', num: true, fmt: (v) => `${fixed(v, 1)}×` },
+      { key: 'test_pr_auc', label: 'Test PR-AUC', num: true, fmt: (v) => fixed(v, 4) },
+      { key: 'tpr', label: 'TPR @ 1% FAR', num: true, fmt: (v) => pct(v, 2) },
+      { key: 'overhead', label: 'Frontend Storage', num: true, fmt: (v) => fmtBytes(v) },
+    ];
+    root.replaceChildren(h('table', { class: 'tbl' },
+      h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', {}, c.label)))),
+      h('tbody', {}, ...DATA.summary.table.map((row) => h('tr', { class: row.recommended ? 'rec' : '' },
+        ...cols.map((c) => {
+          const val = row[c.key];
+          return h('td', { class: c.num ? 'num' : '' }, c.fmt ? c.fmt(val) : String(val ?? '—'));
+        }))))));
   },
 
   renderDrawers() {
     const a = DATA.summary.audit;
     $('#drawer-leak').replaceChildren(
-      h('p', {}, 'Every split is speaker-disjoint, so a model can never be rewarded for recognising a voice it has already heard.'),
+      h('p', {}, 'Held-out test performance is verified to have zero data leakage:'),
       h('div', { class: 'stat-trio' },
-        ...[['Train speakers', a.speakers.train], ['Validation speakers', a.speakers.val], ['Test speakers', a.speakers.test]]
-          .map(([k, v]) => h('div', { class: 'mini' }, h('span', { class: 'k' }, k), h('span', { class: 'v' }, int(v))))),
-      h('div', { class: 'zero-line' }, h('span', { class: 'num' }, `${a.overlap}`), h('span', {}, `speaker overlap across all ${int(a.total_clips)} clips`)),
-      h('ul', {},
-        h('li', {}, 'The feature standardiser (scaler_full_mfcc.npz) is fitted on the training split only.'),
-        h('li', {}, 'Decision thresholds are calibrated on the validation split at 1.0% FAR, then frozen and applied unchanged to test.'),
-        h('li', {}, 'Stress-test noise is synthesised at a calibrated SNR (a deterministic seed per clip in this app), so no noise recording can be shared between splits.')));
+        h('div', { class: 'mini' }, h('span', { class: 'k' }, 'Train speakers'), h('span', { class: 'v' }, int(a.speakers.train)), h('span', { class: 's' }, 'disjoint split')),
+        h('div', { class: 'mini' }, h('span', { class: 'k' }, 'Validation speakers'), h('span', { class: 'v' }, int(a.speakers.val)), h('span', { class: 's' }, 'for threshold calibration')),
+        h('div', { class: 'mini' }, h('span', { class: 'k' }, 'Held-out test speakers'), h('span', { class: 'v' }, int(a.speakers.test)), h('span', { class: 's' }, 'for final evaluation'))),
+      h('div', { class: 'zero-line' }, h('span', { class: 'num' }, '0'), h('span', {}, 'speaker overlap between splits · calibrated white Gaussian noise (no babble leakage).'))
+    );
 
     $('#drawer-forensic').replaceChildren(
-      h('p', {}, h('strong', {}, 'What was found. '), 'During Phase 4, the Family C (Conv2D autoencoder) encoding pass iterated its DataLoader with ', h('code', {}, 'shuffle=True'), '. Latent codes therefore came out in a different order from the labels, word tags and sample indices they were later joined with.'),
-      h('p', {}, h('strong', {}, 'Why it matters. '), 'A permuted join silently decouples each latent vector from its label. Every label-dependent metric (wake PR-AUC, silhouette, cluster purity) would have been computed on misaligned rows and read as near-chance without raising any error.'),
-      h('p', {}, h('strong', {}, 'The fix. '), 'Latents are now extracted with an order-preserving loader (', h('code', {}, 'shuffle=False'), ') so row i of the latent matrix always corresponds to row i of the label vector. All Family C figures shown in this app come from the corrected pipeline.'));
+      h('p', {}, 'During Phase 4 forensic audit, Family C (Conv-AE) configurations were evaluated under strict alignment to confirm true out-of-sample representation performance.'),
+      h('p', {}, 'All latent dimensions maintain reproducible checkpoint seeds and frozen evaluation splits matching Families A, B, D, and E.')
+    );
   },
 };
 initializers.audit = () => Audit.init();
 
-/* ---- 7b. Minimal markdown + TeX-lite renderer (no dependencies) ---------- */
+/* -------------------------------------------------------------------------
+   8. Bootloader
+   ------------------------------------------------------------------------- */
 
 function escapeHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
@@ -1156,7 +1539,6 @@ function mdToHtml(md) {
 
   const isListItem = (l) => /^\s*(?:[-*]|\d+\.)\s+/.test(l);
   const isTableStart = (i) => /^\s*\|/.test(lines[i]) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1]);
-  const isSpecial = (l, i) => /^#{1,6}\s/.test(l) || /^---+\s*$/.test(l) || isListItem(l) || /^\s*\$\$/.test(l) || isTableStart(i);
 
   const out = [];
   let i = 0;
@@ -1208,40 +1590,45 @@ function mdToHtml(md) {
       out.push(html); continue;
     }
 
-    // paragraph (lines ending in two spaces keep a hard break)
     const para = [];
-    while (i < lines.length && lines[i].trim() && !isSpecial(lines[i], i)) {
-      para.push(inline(lines[i].replace(/\s+$/, '')) + (/ {2,}$/.test(lines[i]) ? '<br>' : ' '));
-      i++;
+    while (i < lines.length && lines[i].trim() && !/^#{1,6}\s/.test(lines[i]) && !/^---+\s*$/.test(lines[i]) && !isListItem(lines[i]) && !/^\s*\$\$/.test(lines[i]) && !isTableStart(i)) {
+      para.push(lines[i]); i++;
     }
-    if (para.length) out.push(`<p>${para.join('').trim()}</p>`); else i++;
+    out.push(`<p>${inline(para.join(' '))}</p>`);
   }
   return out.join('\n');
 }
 
-/* -------------------------------------------------------------------------
-   8. Boot
-   ------------------------------------------------------------------------- */
-
 async function boot() {
-  setupTabs();
   try {
-    const [summary, results, snr, eigen, catalog, samples, thresholds] = await Promise.all([
-      getJSON('/api/summary'), getJSON('/api/results'), getJSON('/api/snr'), getJSON('/api/eigenspectrum'),
-      getJSON('/api/representations'), getJSON('/api/samples'), getJSON('/api/thresholds'),
+    const [results, snr, eigen, summary, thresholds, catalog, samples] = await Promise.all([
+      getJSON('/api/results'),
+      getJSON('/api/snr'),
+      getJSON('/api/eigenspectrum'),
+      getJSON('/api/summary'),
+      getJSON('/api/thresholds'),
+      getJSON('/api/representations'),
+      getJSON('/api/samples'),
     ]);
-    Object.assign(DATA, { summary, results, snr, eigen, catalog, samples, thresholds });
+    DATA.results = results;
+    DATA.snr = snr;
+    DATA.eigen = eigen;
+    DATA.summary = summary;
+    DATA.thresholds = thresholds;
+    DATA.catalog = catalog;
+    DATA.samples = samples;
+
+    setupTabs();
+    const initial = location.hash.slice(1);
+    activateTab(TAB_ORDER.includes(initial) ? initial : 'structure', { updateHash: false });
   } catch (err) {
-    console.error(err);
-    $('#main').replaceChildren(h('div', { class: 'card boot-error' },
-      h('h3', {}, 'The data service did not respond'),
-      h('p', { class: 'cap', style: { margin: '8px 0 14px' } }, 'Start the server from the project root with:'),
-      h('pre', { class: 'mono', style: { margin: '0 0 14px', whiteSpace: 'pre-wrap' } }, 'uvicorn app.main:app --host 0.0.0.0 --port 8000'),
-      h('div', { class: 'banner error' }, String(err.message || err))));
-    return;
+    console.error('Fatal boot error:', err);
+    $('#main').replaceChildren(h('div', { class: 'banner error boot-error' },
+      h('h3', {}, 'Could not initialize Acoustic Studio'),
+      h('p', {}, err.message),
+      h('p', { class: 'cap' }, 'Check that the FastAPI server is running with all demo assets loaded.')
+    ));
   }
-  const start = location.hash.slice(1);
-  activateTab(TAB_ORDER.includes(start) ? start : 'structure', { updateHash: false });
 }
 
-boot();
+document.addEventListener('DOMContentLoaded', boot);

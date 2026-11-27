@@ -1,0 +1,8 @@
+# SIH26172 Minimal Audio KWS — Standard Requirements
+# Install demo dependencies with: pip install -r requirements.txt
+#
+# Note: For PyTorch, install the appropriate wheel for your hardware:
+#   CPU: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+#   CUDA: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu130
+
+-r requirements-demo.txt

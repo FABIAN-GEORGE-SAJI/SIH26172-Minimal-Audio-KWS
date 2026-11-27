@@ -128,6 +128,13 @@ def test_health_and_metadata_endpoints(client: TestClient):
     keys = [m["key"] for m in thresh["models"]]
     assert keys == ["pruned_40x101", "pruned_8x26", "pruned_4x7", "pruned_2x7"]
 
+    # /api/multiseed
+    resp = client.get("/api/multiseed")
+    assert resp.status_code == 200
+    ms_data = resp.json()
+    assert "records" in ms_data
+    assert len(ms_data["records"]) == 9
+
 
 def test_representations_and_embeddings(client: TestClient):
     """Verify all 9 catalog representations can be queried and return 2D coordinates."""
@@ -147,8 +154,10 @@ def test_representations_and_embeddings(client: TestClient):
         assert emb_data["n"] == 3000
         assert len(emb_data["pca_x"]) == 3000
         assert len(emb_data["pca_y"]) == 3000
+        assert len(emb_data["pca_z"]) == 3000
         assert len(emb_data["umap_x"]) == 3000
         assert len(emb_data["umap_y"]) == 3000
+        assert len(emb_data["umap_z"]) == 3000
         assert len(emb_data["label"]) == 3000
 
     # Unknown representation returns 404
@@ -219,6 +228,12 @@ def test_direct_wav_upload_inference(client: TestClient):
     assert "input_stats" in res
     assert "mfcc_ms" in res
     assert "snr" in res
+    assert "waveform_preview" in res
+    assert isinstance(res["waveform_preview"], list)
+    assert len(res["waveform_preview"]) == 400
+    assert "audio_wav_b64" in res
+    assert isinstance(res["audio_wav_b64"], str)
+    assert len(res["audio_wav_b64"]) > 0
     assert res["snr"] == "Clean"
     assert len(res["models"]) == 4
     models_dict = {m["key"]: m for m in res["models"]}

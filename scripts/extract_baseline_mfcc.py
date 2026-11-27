@@ -11,12 +11,18 @@ import soundfile as sf
 import torch
 from tqdm import tqdm
 
+import sys
+from pathlib import Path
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 from src.dataset import load_and_standardize_audio
 from src.features import FullMFCCExtractor
 
 
 def main():
-    proj_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS")
+    from src.config import PROJECT_ROOT
+    proj_dir = PROJECT_ROOT
     processed_dir = proj_dir / "data/processed"
     out_dir = processed_dir / "mfcc_full"
     out_dir.mkdir(parents=True, exist_ok=True)

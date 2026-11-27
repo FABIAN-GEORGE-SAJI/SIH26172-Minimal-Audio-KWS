@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Minimal Audio Representations · SIH26172 G7</title>
-  <meta name="description" content="Interactive research showcase: how small can an audio representation get before wake-word structure collapses? SIH26172 / Group G7.">
+  <meta name="description" content="Acoustic-Lab Studio: how small can an audio representation get before wake-word structure collapses? SIH26172 / Group G7.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,12 +20,12 @@
   <div class="topbar-inner">
     <div class="brand">
       <h1>Minimal Audio Representations</h1>
-      <span class="badge">SIH26172 · Group G7</span>
+      <span class="badge">SIH26172 · Group G7 · Acoustic Studio</span>
     </div>
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button class="tab" role="tab" id="tab-btn-structure" data-tab="structure" aria-controls="panel-structure" aria-selected="true">Structure vs. Size</button>
-      <button class="tab" role="tab" id="tab-btn-manifold" data-tab="manifold" aria-controls="panel-manifold" aria-selected="false" tabindex="-1">Manifold Collapse</button>
-      <button class="tab" role="tab" id="tab-btn-tester" data-tab="tester" aria-controls="panel-tester" aria-selected="false" tabindex="-1">Live Audio Tester</button>
+      <button class="tab" role="tab" id="tab-btn-manifold" data-tab="manifold" aria-controls="panel-manifold" aria-selected="false" tabindex="-1">Manifold Geometry</button>
+      <button class="tab" role="tab" id="tab-btn-tester" data-tab="tester" aria-controls="panel-tester" aria-selected="false" tabindex="-1">Live Audio Workbench</button>
       <button class="tab" role="tab" id="tab-btn-audit" data-tab="audit" aria-controls="panel-audit" aria-selected="false" tabindex="-1">Edge Spec &amp; Audit</button>
     </nav>
   </div>
@@ -38,8 +38,8 @@
        =================================================================== -->
   <section class="panel" id="panel-structure" role="tabpanel" aria-labelledby="tab-btn-structure" data-panel="structure">
     <div class="panel-head">
-      <h2>Structure vs. Size</h2>
-      <p>Wake-word information survives aggressive front-end pruning far longer than variance does. Where a representation sits relative to the manifold's effective dimensionality matters more than how many bytes it saves.</p>
+      <h2>Structure vs. Size Curves</h2>
+      <p>Wake-word discriminative information survives aggressive front-end compression far longer than raw reconstruction variance. Across 43 representations spanning 5 families, optimal pruning matches baseline performance with a 19.4× memory cut.</p>
     </div>
 
     <div class="kpi-strip" id="kpi-strip" aria-live="polite"></div>
@@ -47,7 +47,7 @@
     <article class="card">
       <div class="card-head row">
         <div>
-          <h3>Metric vs. representation size</h3>
+          <h3>Metric vs. Representation Size</h3>
           <p class="cap" id="main-chart-cap">Every one of the 43 configurations, plotted against dimension <span class="mono">d</span> (INT8 bytes = <span class="mono">d</span>).</p>
         </div>
         <div class="controls">
@@ -63,8 +63,8 @@
     <div class="grid-2">
       <article class="card">
         <div class="card-head">
-          <h3>Metric divergence: R² vs. wake PR-AUC</h3>
-          <p class="cap">Reconstruction variance (R²) does not buy wake-word separation. Pruned MFCCs keep <em>less</em> variance than PCA or autoencoders yet separate the wake word far better.</p>
+          <h3>Metric Divergence: R² vs. Wake PR-AUC</h3>
+          <p class="cap">Reconstruction variance (R²) does not guarantee wake-word separation. Pruned MFCCs retain less total variance than PCA or autoencoders while separating the wake word far more cleanly.</p>
         </div>
         <div id="chart-diverge" class="chart" style="height:400px"></div>
       </article>
@@ -72,8 +72,8 @@
       <article class="card">
         <div class="card-head row">
           <div>
-            <h3>Controlled SNR stress test</h3>
-            <p class="cap">White Gaussian noise at a fixed SNR, evaluated on the held-out test split.</p>
+            <h3>Controlled SNR Stress Test</h3>
+            <p class="cap">Additive white Gaussian noise at calibrated SNR (Clean, 15 dB, 5 dB, 0 dB), evaluated on the held-out test split.</p>
           </div>
           <div class="seg" id="snr-metric-seg" role="group" aria-label="SNR chart metric">
             <button type="button" data-metric="val_calib_tpr_1pct_far" aria-pressed="true">TPR @ 1% FAR</button>
@@ -86,16 +86,24 @@
   </section>
 
   <!-- ===================================================================
-       TAB 2 — Manifold Collapse
+       TAB 2 — Manifold Geometry
        =================================================================== -->
   <section class="panel" id="panel-manifold" role="tabpanel" aria-labelledby="tab-btn-manifold" data-panel="manifold" hidden>
     <div class="panel-head">
-      <h2>Manifold Collapse</h2>
-      <p>Step a representation down in size and watch the 3,000 held-out anchor clips lose their structure. No labels are used to build the 2-D views or the clusters.</p>
+      <h2>Manifold Geometry &amp; Collapse</h2>
+      <p>Interactive 2D / 3D topological cloud of 3,000 held-out anchor clips. Inspect manifold continuity and geometric cluster separation without label supervision as representation size steps down.</p>
     </div>
 
     <div class="split">
       <aside class="card rail" aria-label="Manifold controls">
+        <div class="rail-section">
+          <span class="field-label">Dimension View</span>
+          <div class="seg full" id="m-dim-seg" role="group" aria-label="Dimension View">
+            <button type="button" data-dim="2d" aria-pressed="true">2D Projection</button>
+            <button type="button" data-dim="3d" aria-pressed="false">3D Cloud</button>
+          </div>
+        </div>
+
         <div class="rail-section">
           <span class="field-label">Family</span>
           <div class="seg full" id="m-family" role="group" aria-label="Representation family">
@@ -115,15 +123,15 @@
         </div>
 
         <div class="rail-section">
-          <span class="field-label">Projection</span>
-          <div class="seg full" id="m-proj" role="group" aria-label="2-D projection">
-            <button type="button" data-proj="umap" aria-pressed="true">UMAP 2D</button>
-            <button type="button" data-proj="pca" aria-pressed="false">PCA 2D</button>
+          <span class="field-label">Projection Mode</span>
+          <div class="seg full" id="m-proj" role="group" aria-label="Projection mode">
+            <button type="button" data-proj="umap" aria-pressed="true">UMAP</button>
+            <button type="button" data-proj="pca" aria-pressed="false">PCA</button>
           </div>
         </div>
 
         <div class="rail-section">
-          <span class="field-label">Colour by</span>
+          <span class="field-label">Colour Palette</span>
           <div class="radio-list" id="m-color" role="radiogroup" aria-label="Colour by">
             <button type="button" role="radio" data-color="ground" aria-checked="true">Ground-truth sub-group</button>
             <button type="button" role="radio" data-color="k10" aria-checked="false">Unsupervised K-Means, K=10</button>
@@ -132,30 +140,36 @@
         </div>
 
         <div class="rail-section">
-          <span class="field-label">Live geometry readout</span>
+          <span class="field-label">Live Geometry Readout</span>
           <div class="mini-grid" id="m-geo"></div>
         </div>
       </aside>
 
       <article class="card canvas-card">
-        <div id="chart-manifold" class="chart" style="height:520px"></div>
+        <div id="chart-manifold" class="chart" style="height:540px"></div>
         <p class="cap" id="m-foot" style="padding:4px 10px 10px"></p>
       </article>
     </div>
   </section>
 
   <!-- ===================================================================
-       TAB 3 — Live Audio Tester
+       TAB 3 — Live Audio Workbench
        =================================================================== -->
   <section class="panel" id="panel-tester" role="tabpanel" aria-labelledby="tab-btn-tester" data-panel="tester" hidden>
     <div class="panel-head">
-      <h2>Live Audio Tester</h2>
-      <p>Pick a clip, optionally bury it in noise, and run four virtual edge models on the same second of audio. Everything shown is computed live from the real checkpoints.</p>
+      <h2>Live Audio Workbench</h2>
+      <p>Evaluate real audio against all 4 edge neural network probes simultaneously. Test held-out corpus clips, record custom microphone input, or enable Always-On listening mode.</p>
+    </div>
+
+    <!-- Always-on Listener Status Banner -->
+    <div id="live-listener-banner" class="live-banner" hidden>
+      <span class="pulse-dot"></span>
+      <span id="live-banner-text">ALWAYS-ON LISTENER ACTIVE · LISTENING FOR "MARVIN"...</span>
     </div>
 
     <!-- Step 1 -->
     <article class="card" id="step-source">
-      <div class="step-head"><span class="step-num">1</span><h3>Audio source &amp; acoustic environment</h3></div>
+      <div class="step-head"><span class="step-num">1</span><h3>Audio Source &amp; Acoustic Environment</h3></div>
       <div class="source-grid">
         <div class="left">
           <div class="seg" id="src-seg" role="group" aria-label="Audio source">
@@ -176,7 +190,8 @@
               <div class="mic-actions">
                 <button type="button" class="btn" id="mic-enable">Enable microphone</button>
                 <button type="button" class="btn" id="mic-record" disabled>Record 1.0s Clip</button>
-                <span class="mic-status" id="mic-status">Captures exactly 1.0 s, resampled to 16 kHz mono in your browser.</span>
+                <button type="button" class="btn" id="mic-listen" disabled>Always-On Listen (Live)</button>
+                <span class="mic-status" id="mic-status">Captures 1.0 s, resampled to 16 kHz mono in your browser.</span>
               </div>
             </div>
 
@@ -184,7 +199,7 @@
               <label class="drop" id="drop" for="file-input" tabindex="0">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
                 <span><strong>Drop a .wav file here</strong> or click to browse</span>
-                <span class="cap">Any sample rate or channel count. Clips longer than 1 s are centre-cropped, shorter ones zero-padded.</span>
+                <span class="cap">Any sample rate or channel count. Clips longer than 1.0 s are centre-cropped, shorter ones zero-padded.</span>
                 <span class="file" id="file-name" hidden></span>
               </label>
               <input type="file" id="file-input" accept=".wav,audio/wav,audio/x-wav,audio/wave" hidden>
@@ -207,7 +222,8 @@
           <div id="run-error" class="banner error" role="alert" hidden></div>
 
           <div class="audio-block">
-            <span class="field-label" style="margin-bottom:2px">Playback</span>
+            <span class="field-label" style="margin-bottom:2px">Evaluated Audio Playback</span>
+            <canvas id="eval-waveform" width="600" height="64" class="eval-waveform" aria-label="Evaluated audio waveform"></canvas>
             <audio id="player" controls preload="auto"></audio>
             <p class="audio-cap" id="player-cap">Select or record a clip to preview it.</p>
           </div>
@@ -217,9 +233,15 @@
 
     <!-- Step 2 -->
     <article class="card" id="step-features">
-      <div class="step-head">
-        <span class="step-num">2</span><h3>Visual feature compression</h3>
-        <p class="cap">Standardised with the train-fitted scaler. Colour range = 2nd–98th percentile of each map.</p>
+      <div class="card-head row">
+        <div>
+          <span class="step-num">2</span><h3>Visual Feature Compression</h3>
+          <p class="cap">Standardised with train-fitted scaler. Inferno colorscale highlights spectral acoustic energy.</p>
+        </div>
+        <div class="seg" id="hm-mode-seg" role="group" aria-label="Spectrogram View">
+          <button type="button" data-mode="2d" aria-pressed="true">2D Heatmap</button>
+          <button type="button" data-mode="3d" aria-pressed="false">3D Terrain</button>
+        </div>
       </div>
       <div class="hm-grid" id="hm-grid">
         <div class="hm" data-hm="pruned_40x101">
@@ -229,7 +251,7 @@
           <div class="empty">Run an evaluation to render this map</div>
         </div>
         <div class="hm hl" data-hm="pruned_8x26">
-          <h4>Optimal Elbow (8 × 26)</h4>
+          <h4>Optimal Elbow (8 × 26) · Recommended</h4>
           <div class="bytes">832 B FP32 / 208 B INT8</div>
           <div class="chart" id="hm-pruned_8x26" style="height:230px"></div>
           <div class="empty">Run an evaluation to render this map</div>
@@ -246,8 +268,8 @@
     <!-- Step 3 -->
     <article class="card" id="step-verdict">
       <div class="step-head">
-        <span class="step-num">3</span><h3>Four-model verdict</h3>
-        <p class="cap">Wake fires when the score reaches the frozen threshold calibrated on the validation split at 1.0% FAR.</p>
+        <span class="step-num">3</span><h3>Four-Model Live Verdict Matrix</h3>
+        <p class="cap">Wake triggers when score reaches the frozen threshold calibrated on the validation split at 1.0% FAR.</p>
       </div>
       <div class="verdicts" id="verdicts"></div>
       <div class="result-meta" id="result-meta"></div>
@@ -259,23 +281,34 @@
        =================================================================== -->
   <section class="panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-btn-audit" data-panel="audit" hidden>
     <div class="panel-head">
-      <h2>Edge Spec &amp; Audit</h2>
-      <p>The recommendation, the memory cost nobody puts in the abstract, and the checks that keep the result honest.</p>
+      <h2>Edge Specifications &amp; Forensic Audit</h2>
+      <p>Multi-seed statistical parity proofs, bare-metal memory budgets, and speaker-disjoint verification keeping the study reproducible and honest.</p>
     </div>
+
+    <!-- 3-Seed Parity & Native Compact DSP Verification Table -->
+    <article class="card">
+      <div class="card-head">
+        <h3>3-Seed Multi-Run Parity &amp; Native Compact DSP Verification</h3>
+        <p class="cap">DSCNN probe trained across 3 independent random seeds (42, 123, 777) on held-out test split, plus paired bootstrap 95% confidence intervals (B=2,000).</p>
+      </div>
+      <div class="tbl-wrap" id="multiseed-table">
+        <div class="banner">Loading multi-seed verification benchmark...</div>
+      </div>
+    </article>
 
     <div class="grid-2">
       <article class="card">
         <div class="card-head">
-          <h3>Hidden on-device frontend storage</h3>
-          <p class="cap">Extra memory needed <em>before</em> classification to turn audio into the representation (FP32).</p>
+          <h3>Hidden On-Device Frontend Storage</h3>
+          <p class="cap">Extra memory required <em>before</em> classification to transform audio into representation (FP32).</p>
         </div>
         <div id="chart-overhead" class="chart" style="height:360px"></div>
       </article>
 
       <article class="card">
         <div class="card-head">
-          <h3>Manifold eigenspectrum</h3>
-          <p class="cap">Cumulative variance of the standardised 4,040-d MFCC manifold. Only the top 512 directions are stored; PR uses the full spectrum.</p>
+          <h3>Manifold Eigenspectrum</h3>
+          <p class="cap">Cumulative variance of the 4,040-d MFCC manifold (PR = 212.33, 50% knee at d = 149, computed strictly on 85,130 training clips).</p>
         </div>
         <div id="chart-eigen" class="chart" style="height:360px"></div>
       </article>
@@ -283,7 +316,7 @@
 
     <article class="card">
       <div class="card-head">
-        <h3>Final edge-size recommendation</h3>
+        <h3>Final Edge-Size Recommendation</h3>
         <p class="cap">Compression ratios use INT8 bytes per 1.0 s window; PCM is 16-bit at 16 kHz (32,000 B).</p>
       </div>
       <div class="tbl-wrap" id="rec-table"></div>
@@ -295,7 +328,7 @@
         <div class="drawer-body" id="drawer-leak"></div>
       </details>
       <details class="drawer">
-        <summary>Forensic audit note: Family C autoencoder alignment fix <small>caught &amp; fixed in Phase 4</small></summary>
+        <summary>Forensic audit note: Family C autoencoder alignment fix <small>verified in Phase 4</small></summary>
         <div class="drawer-body" id="drawer-forensic"></div>
       </details>
       <details class="drawer" id="drawer-report">

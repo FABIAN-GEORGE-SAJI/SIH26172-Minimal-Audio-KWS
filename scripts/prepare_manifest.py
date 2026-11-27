@@ -8,8 +8,9 @@ import pandas as pd
 import soundfile as sf
 
 def main():
-    raw_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS/data/raw/speech_commands_v2")
-    processed_dir = Path("/home/fabia/projects/SIH26172-Minimal-Audio-KWS/data/processed")
+    from src.config import PROJECT_ROOT
+    raw_dir = PROJECT_ROOT / "data" / "raw" / "speech_commands_v2"
+    processed_dir = PROJECT_ROOT / "data" / "processed"
     noise_slice_dir = processed_dir / "noise_slices"
     processed_dir.mkdir(parents=True, exist_ok=True)
     noise_slice_dir.mkdir(parents=True, exist_ok=True)
