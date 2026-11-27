@@ -8,62 +8,69 @@
 [![Tests Passing](https://img.shields.io/badge/Tests-7%20Passed-brightgreen.svg)](tests/test_webapp.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An unsupervised learning and acoustic topology study investigating the minimal mathematical representations required for always-on keyword spotting (KWS) on extreme edge microcontrollers (Cortex-M0+/M4, 8–32 KB RAM budget). We evaluate the structural and discriminative limits of audio representations across 5 compression families (DSP Pruning, Linear PCA, Conv2D Autoencoders, Gaussian Random Projections, and Unsupervised UMAP) spanning 4,040 dimensions down to 2 dimensions (43 configurations across 5 families on 106,247 speech clips).
+An unsupervised learning and acoustic topology study investigating the minimal mathematical representations required for always-on keyword spotting (KWS) on edge microcontrollers (ARM Cortex-M4, 256–512 KB SRAM budget). We evaluate the structural and discriminative limits of audio representations across 5 compression families (DSP Pruning, Linear PCA, Conv2D Autoencoders, Gaussian Random Projections, and Unsupervised UMAP) spanning 4,040 dimensions down to 2 dimensions (43 configurations across 5 families on 106,247 speech clips).
 
 ---
 
 ## 1. Executive Summary & Core Findings
 
-1. **Intrinsic Linear Dimension ($PR = 212.33$):**  
-   Eigenspectrum decomposition computed strictly on the **85,130 training clips** of Google Speech Commands v2 reveals a global participation ratio of $PR = 212.33$ and a 50% cumulative variance knee at $d = 149$, establishing an empirical upper bound on necessary representation capacity without split leakage.
-2. **Statistical Parity at $19.42\times$ Compression (Family A $8 \times 26$, $d = 208$):**  
-   Matches the intrinsic participation ratio almost exactly ($d = 208 \approx 212$). It reduces memory footprint by **$19.42\times$ vs. Full MFCC** ($208\text{ B}$ vs. $4,040\text{ B}$ INT8) and **$153.85\times$ vs. Raw PCM** ($32,000\text{ B}$), while achieving **statistical parity** with the full baseline across 3 independent random seeds and exhibiting **lower seed-to-seed TPR variance** ($\pm 0.84\%$ vs. $\pm 2.07\%$).
-3. **Severe Noise Robustness & Threshold Stability Advantage:**  
-   Under 15 dB calibrated additive white Gaussian noise, the $8 \times 26$ representation delivers **both a higher threshold-free PR-AUC ($0.773$ vs. $0.617$) and superior threshold stability** under SNR shift. The full $40 \times 101$ baseline's score distribution shifts downward below its clean-calibrated threshold, causing TPR at 1.0% FAR to drop to $23.08\%$, whereas $8 \times 26$ preserves $74.87\%$ TPR.
+1. **Empirical Intrinsic Linear Dimension ($PR = 212.33$):**  
+   Eigenspectrum decomposition computed strictly on the **85,130 training clips** of Google Speech Commands v2 reveals a global participation ratio of $PR = 212.33$ and a 50% cumulative variance knee at $d = 149$, establishing an empirical upper bound on necessary representation capacity without split leakage. The correspondence between this linear threshold and the optimal Family A representation ($d = 208$) is an empirical observation suggesting that wake-word discriminative information survives down to the corpus linear participation ratio.
+2. **Comparable Performance at $19.42\times$ Compression (Family A $8 \times 26$, $d = 208$):**  
+   Under a rigorous 30-epoch, 3-seed benchmark (Phase 5), the compact $8 \times 26$ representation achieves **no statistically detectable difference (comparable performance)** compared to the unpruned $40 \times 101$ baseline while reducing feature dimensions by **$19.42\times$** ($208\text{ B}$ vs. $4,040\text{ B}$ theoretical INT8) and **$153.85\times$ vs. Raw PCM** ($32,000\text{ B}$). Across $n=3$ independent seeds (`42, 123, 777`), the observed spread is PR-AUC $0.8849 \pm 0.0123$ (pruned) vs. $0.8640 \pm 0.0134$ (baseline), with observed TPR@1%FAR spread of $85.81\% \pm 0.87\%$ vs. $83.93\% \pm 2.07\%$ (population standard deviation, ddof=0).
+3. **Severe Noise Robustness & Threshold Stability Advantage (Single-Seed Phase 3 Checkpoints):**  
+   Under 15 dB calibrated additive white Gaussian noise on held-out test audio, the $8 \times 26$ representation demonstrates **both a higher threshold-free ranking gain (PR-AUC $0.773$ vs. $0.617$) and superior threshold stability** under clean-calibrated operating points. When noise is introduced, the full $40 \times 101$ baseline's score distribution shifts downward below its clean-calibrated threshold, causing TPR at 1.0% FAR to drop to $23.08\%$, whereas $8 \times 26$ preserves $74.87\%$ TPR. (Evaluated on single-seed Phase 3 checkpoints under additive white Gaussian noise only).
 4. **Catastrophic Topology Collapse ($d < 52$):**  
-   Below $d = 52$, neighbourhood trustworthiness ($k=15$) and classification performance degrade rapidly ($4 \times 7, d=28 \rightarrow 0.6014\text{ PR-AUC}$; $2 \times 7, d=14 \rightarrow 0.4433\text{ PR-AUC}$), marking a structural boundary below which phonetic formant transitions can no longer be resolved.
+   Below $d = 52$ (specifically when temporal dimension reaches $T = 7$, e.g. $4 \times 7$ at $d=28$ and $2 \times 7$ at $d=14$), neighbourhood trustworthiness ($k=15$) and classification performance degrade rapidly ($4 \times 7 \rightarrow 0.6014\text{ PR-AUC}$; $2 \times 7 \rightarrow 0.4433\text{ PR-AUC}$). We hypothesize that $T = 7$ frames ($\approx 143\text{ ms}$ pooling stride) crosses the temporal threshold below which rapid phoneme formant transitions in 1-second speech can no longer be resolved.
 5. **Architectural Fairness & Probe Specifications:**  
-   Family A representations preserve 2D time-frequency grid topology and are classified by a lightweight 7,137-parameter 2D Depthwise Separable CNN (`DSCNNProbe`). Families B–E produce flat 1D latent vectors and are evaluated with capacity-matched dense probes, reflecting complete-pipeline trade-offs across distinct compression paradigms.
+   Family A representations preserve 2D time-frequency grid topology and are classified by a fixed 7,137-parameter 2D Depthwise Separable CNN (`DSCNNProbe`, using adaptive pooling to match varying inputs). Families B–E produce flat 1D latent vectors and are evaluated with **flat-vector probes (varying parameter counts across families)**, reflecting complete-pipeline trade-offs across distinct compression paradigms.
 6. **Zero Data or Speaker Leakage:**  
    Strict speaker disjointness is maintained across all 106,247 clips ($0$ speaker overlap across $2,112$ train, $256$ validation, and $250$ test speakers). All feature scalers, projection matrices, and calibration thresholds are fitted strictly on the training partition and validated on held-out splits.
 
 ---
 
-## 2. Multi-Seed Parity & Native Compact DSP Verification
+## 2. Primary Headline Benchmark: 3-Seed Multi-Run Parity & Native Compact DSP
 
-To verify that post-hoc pruning is not an artifact of a lucky seed and can be implemented directly on bare metal without high-resolution intermediate buffers, we trained and evaluated our 7,137-parameter `DSCNNProbe` across 3 independent seeds (`42, 123, 777`) on the held-out test split, accompanied by paired bootstrap 95% confidence intervals ($B = 2,000$ resamples) on seed 42:
+To rigorously verify that compact representations achieve comparable performance to the full baseline without relying on a single lucky seed, we trained and evaluated our 7,137-parameter `DSCNNProbe` under a standardized 30-epoch protocol (lr `1e-3`, unweighted binary cross-entropy) across 3 independent random seeds (`42, 123, 777`) on the held-out test split, accompanied by paired bootstrap 95% confidence intervals ($B = 2,000$ resamples) on seed 42:
 
-| Pipeline Representation | Spatial Shape ($C \times T$) | Scalar Dims ($d$) | Test PR-AUC (3-Seed Mean ± Std) | Test ROC-AUC (3-Seed Mean ± Std) | Calibrated TPR @ 1% FAR (3-Seed Mean ± Std) | Paired Bootstrap 95% CI ($\Delta\text{PR-AUC}$ vs. Baseline) | Extra Front-End Memory |
+| Pipeline Representation | Spatial Shape ($C \times T$) | Scalar Dims ($d$) | Test PR-AUC (3-Seed Mean ± Std)* | Test ROC-AUC (3-Seed Mean ± Std)* | Calibrated TPR @ 1% FAR (3-Seed Mean ± Std)* | Paired Bootstrap 95% CI ($\Delta\text{PR-AUC}$ vs. Baseline)** | Extra Front-End Memory |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Full MFCC Baseline** | $40 \times 101$ | 4,040 | $0.8640 \pm 0.0134$ | $0.9820 \pm 0.0037$ | $83.93\% \pm 2.07\%$ | Baseline ($0.0000$) | 0 B |
 | **Post-hoc Pruned DSP** | $8 \times 26$ | 208 | $0.8849 \pm 0.0123$ | $0.9899 \pm 0.0028$ | $85.81\% \pm 0.87\%$ | $+0.0124$ $[-0.0268, +0.0517]$ | 0 B |
 | **True Native Compact DSP** | $8 \times 26$ | 208 | $0.8719 \pm 0.0114$ | $0.9871 \pm 0.0017$ | $85.64\% \pm 0.84\%$ | $+0.0075$ $[-0.0325, +0.0493]$ | 0 B |
 
-> **Key Takeaway:** The True Native Compact DSP frontend—computed directly from 16 kHz PCM using a 640-sample hop stride ($40\text{ ms}$) and 32 mel filterbanks—requires **zero 101-frame intermediate buffers** and zero post-hoc pooling, while matching baseline discriminative performance within a tight paired bootstrap confidence interval.
+> **Methodological & Hardware Precision Notes:**
+> - \*Mean ± Std reported across $n = 3$ independent seeds (`42, 123, 777`) using population standard deviation (`ddof=0`), reflecting observed spread across the sample runs.
+> - \*\*Paired bootstrap 95% confidence intervals for $\Delta\text{PR-AUC}$ ($B = 2,000$ resamples) were evaluated on seed 42. Because both intervals span zero ($[-0.0268, +0.0517]$ and $[-0.0325, +0.0493]$), there is **no statistically detectable difference** between baseline and compact representations.
+> - **Native DSP Frontend:** `NativeCompactMFCCExtractor` computes $8 \times 26$ MFCCs directly from 16 kHz PCM using `hop_length=640` ($40\text{ ms}$) and `win_length=400` ($25\text{ ms}$) with 32 mel filterbanks. Because the hop stride exceeds the window length, frames are non-overlapping with ~37.5% of audio samples unwindowed. It was benchmarked on clean audio only; the live interactive web demo serves the post-hoc pruned checkpoints.
+> - **Front-End Memory & Constant Overhead:** DSP pruning requires **0 B of learned projection weights** (unlike PCA matrix multiplication or autoencoder forward passes). Small fixed constants—per-position standardization statistics ($2 \times 208$ floats $\approx 1.6\text{ KB}$ FP32) and fixed mel/DCT tables—are standard DSP constants. All INT8 sizes ($d$ bytes) are theoretical representations; no INT8 quantization or bare-metal MCU RAM profiling has been performed yet.
+> - **Latency Attribution:** The reported $23.1\times$ latency speedup ($0.767\text{ ms}$ for $8 \times 26$ vs. $17.727\text{ ms}$ for $40 \times 101$) was measured **probe-only on server CPU** (frontend DSP extraction time is not included).
 
 ---
 
-## 3. Comprehensive Representation Benchmark (43 Configurations)
+## 3. Comprehensive Cross-Family Screening Sweep (43 Configurations)
 
-Performance summary across representative configurations from all 5 evaluated mathematical families on the held-out test split:
+To map the broad representation Pareto frontier across all 5 mathematical families, a **single-seed, 10-epoch screening protocol** was executed (`pos_weight`, lr `2e-3`, seed 42). Under this shorter screening protocol, the Full MFCC baseline achieved `0.8135` PR-AUC, compared to `0.8640 ± 0.0134` under the 30-epoch Phase 5 benchmark.
 
-| Representation Family | Configuration / Dimensions | Dims ($d$) | Memory (INT8) | Memory Cut vs. MFCC | Test PR-AUC | Test ROC-AUC | Val-Calib TPR @ 1% FAR | Front-End Parameter Overhead |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Reference** | Raw 16 kHz Audio (16-bit PCM) | 16,000 | 32,000 B | $0.13\times$ | — | — | — | 0 B |
-| **Baseline** | Full MFCC Baseline ($40 \times 101$) | 4,040 | 4,040 B | $1.00\times$ | 0.8135 | 0.9806 | 83.59% | 0 B |
-| **Family A (DSP)** | Mid-Scale ($10 \times 51$) | 510 | 510 B | $7.92\times$ | 0.8814 | 0.9872 | 87.69% | 0 B |
-| **Family A (DSP)** | **Recommended Elbow ($8 \times 26$)** | **208** | **208 B** | **$19.42\times$** | **0.8910** | **0.9898** | **88.21%** | **0 B** |
-| **Family A (DSP)** | Extreme DSP Pruning ($8 \times 13$) | 104 | 104 B | $38.85\times$ | 0.8552 | 0.9841 | 81.54% | 0 B |
-| **Family A (DSP)** | Collapse Cliff ($4 \times 7$) | 28 | 28 B | $144.29\times$ | 0.6014 | 0.9160 | 62.05% | 0 B |
-| **Family A (DSP)** | Collapsed State ($2 \times 7$) | 14 | 14 B | $288.57\times$ | 0.4433 | 0.8572 | 47.18% | 0 B |
-| **Family B (PCA)** | Linear PCA ($d = 64$) | 64 | 64 B | $63.12\times$ | 0.5056 | 0.8710 | 54.36% | 1,010 KB (FP32 Matrix) |
-| **Family B (PCA)** | Linear PCA ($d = 16$) | 16 | 16 B | $252.50\times$ | 0.2841 | 0.7734 | 26.67% | 252.5 KB (FP32 Matrix) |
-| **Family C (Conv-AE)** | Conv2D Autoencoder ($d = 128$) | 128 | 128 B | $31.56\times$ | 0.7666 | 0.9632 | 75.90% | 19.4 KB (FP32 Encoder) |
-| **Family C (Conv-AE)** | Conv2D Autoencoder ($d = 32$) | 32 | 32 B | $126.25\times$ | 0.6214 | 0.9241 | 63.59% | 16.4 KB (FP32 Encoder) |
-| **Family D (RandProj)** | Gaussian Random Proj ($d = 64$) | 64 | 64 B | $63.12\times$ | 0.3842 | 0.8245 | 41.54% | 1,010 KB (FP32 Seeds) |
-| **Family E (UMAP)** | Out-of-Sample UMAP ($d = 32$) | 32 | 32 B | $126.25\times$ | 0.4612 | 0.8620 | 48.72% | 4,760 KB (FP32 Graph) |
+The table below reports exact metrics extracted directly from `reports/phase4_all_families_results.csv` for representative configurations:
 
-*Note: Latency on server CPU: $0.767\text{ ms}$ ($8 \times 26$) vs. $17.727\text{ ms}$ ($40 \times 101$), representing a $23.1\times$ computational speedup.*
+| Representation Family | Configuration / Dimensions | Shape ($C \times T$) | Dims ($d$) | Theoretical Memory (INT8) | Memory Cut vs. MFCC | Memory Cut vs. Raw PCM | Test PR-AUC | Test ROC-AUC | Val-Calib TPR @ 1% FAR | Front-End Overhead (FP32) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Reference** | Raw 16 kHz Audio (16-bit PCM) | $1 \times 16,000$ | 16,000 | 32,000 B | $0.13\times$ | $1.00\times$ (Ref) | — | — | — | 0 B |
+| **Baseline** | Full MFCC Baseline ($40 \times 101$) | $40 \times 101$ | 4,040 | 4,040 B | $1.00\times$ (Base) | $7.92\times$ | 0.8135 | 0.9870 | 83.59% | 0 B |
+| **Family A (DSP)** | Mid-Scale ($10 \times 51$) | $10 \times 51$ | 510 | 510 B | $7.92\times$ | $62.75\times$ | 0.8814 | 0.9888 | 87.69% | 0 B |
+| **Family A (DSP)** | **Recommended Elbow ($8 \times 26$)** | **$8 \times 26$** | **208** | **208 B** | **$19.42\times$** | **$153.85\times$** | **0.8910** | **0.9907** | **88.21%** | **0 B** |
+| **Family A (DSP)** | Extreme DSP Pruning ($8 \times 13$) | $8 \times 13$ | 104 | 104 B | $38.85\times$ | $307.69\times$ | 0.8552 | 0.9860 | 81.54% | 0 B |
+| **Family A (DSP)** | Collapse Cliff ($4 \times 7$) | $4 \times 7$ | 28 | 28 B | $144.29\times$ | $1,142.86\times$ | 0.6014 | 0.9523 | 62.05% | 0 B |
+| **Family A (DSP)** | Collapsed State ($2 \times 7$) | $2 \times 7$ | 14 | 14 B | $288.57\times$ | $2,285.71\times$ | 0.4433 | 0.9370 | 47.18% | 0 B |
+| **Family B (PCA)** | Linear PCA ($d = 64$) | $64 \times 1$ | 64 | 64 B | $63.12\times$ | $500.00\times$ | 0.5056 | 0.9572 | 54.36% | 1,010 KB (1,034,240 B) |
+| **Family B (PCA)** | Linear PCA ($d = 16$) | $16 \times 1$ | 16 | 16 B | $252.50\times$ | $2,000.00\times$ | 0.2420 | 0.9035 | 25.64% | 252.5 KB (258,560 B) |
+| **Family C (Conv-AE)** | Conv2D Autoencoder ($d = 128$) | $128 \times 1$ | 128 | 128 B | $31.56\times$ | $250.00\times$ | 0.7666 | 0.9808 | 75.90% | 2,172 KB (2,224,512 B) |
+| **Family C (Conv-AE)** | Conv2D Autoencoder ($d = 32$) | $32 \times 1$ | 32 | 32 B | $126.25\times$ | $1,000.00\times$ | 0.4213 | 0.9532 | 46.15% | 612 KB (626,688 B) |
+| **Family D (RandProj)** | Gaussian Random Proj ($d = 64$) | $64 \times 1$ | 64 | 64 B | $63.12\times$ | $500.00\times$ | 0.1047 | 0.7874 | 9.74% | 1,010 KB (1,034,240 B) |
+| **Family E (UMAP)** | Out-of-Sample UMAP ($d = 32$) | $32 \times 1$ | 32 | 32 B | $126.25\times$ | $1,000.00\times$ | 0.1389 | 0.8129 | 12.31% | 4,760 KB (4,874,240 B) |
+
+*Note: All values in this table are drawn directly from `reports/phase4_all_families_results.csv` under the 10-epoch screening protocol on seed 42. Extra front-end memory represents FP32 projection matrices or encoder parameters required to map 4,040-d MFCCs into the latent representation.*
 
 ---
 
